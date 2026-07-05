@@ -1,0 +1,2546 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>StroyKa</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/preact@10.24.3/dist/preact.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root{
+  --bg:#1b1f23;
+  --panel:#22272c;
+  --panel-2:#262c31;
+  --border:#383f45;
+  --border-soft:#2e343a;
+  --text:#edeae3;
+  --text-dim:#8b939a;
+  --text-faint:#5c6469;
+  --accent:#e8622c;
+  --accent-dim:#8a3f26;
+  --cyan:#4fa8c9;
+  --sans:'Inter',ui-sans-serif,system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/28px 28px,
+    linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/28px 28px,
+    var(--bg);
+  color:var(--text);
+  font-family:var(--sans);
+  min-height:100vh;
+  padding:20px;
+}
+#app{max-width:1020px;margin:0 auto;}
+
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--border);}
+.head h1{font-size:20px;font-weight:800;letter-spacing:.2px;margin:0 0 4px;}
+.shimmer-text{
+  background:linear-gradient(100deg,#6E6C68 30%,#FF8A00 50%,#6E6C68 70%);
+  background-size:200% auto;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:shimmer 3s linear infinite;
+}
+@keyframes shimmer{ to{ background-position:-200% center; } }
+.head .sub{font-family:var(--mono);font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1.2px;}
+.proj-badge{font-family:var(--mono);font-size:11px;color:var(--accent);border:1px solid var(--accent-dim);padding:5px 10px;border-radius:3px;background:rgba(232,98,44,.08);white-space:nowrap;}
+
+.geo-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:10px 14px;margin-bottom:16px;}
+.geo-bar label{font-size:12px;color:var(--text-dim);white-space:nowrap;}
+.geo-bar input{width:100px;}
+
+.tabs{display:flex;gap:2px;flex-wrap:wrap;}
+.tab{
+  font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.3px;
+  padding:10px 16px;cursor:pointer;color:var(--text-dim);
+  background:var(--panel-2);border:1px solid var(--border);border-bottom:none;
+  clip-path:polygon(0 0,100% 0,100% 100%,8px 100%,0 calc(100% - 8px));
+  user-select:none;
+}
+.tab:first-child{clip-path:polygon(8px 0,100% 0,100% 100%,8px 100%,0 calc(100% - 8px),0 8px);}
+.tab.active{background:var(--panel);color:var(--text);border-color:var(--border);position:relative;}
+.tab.active::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);}
+.tab .n{color:var(--accent);margin-right:6px;}
+.zone-swatch{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid rgba(255,255,255,.3);vertical-align:middle;margin-right:6px;box-shadow:0 0 0 1px rgba(0,0,0,.25) inset;}
+
+.tabs-main{position:relative;display:flex;gap:2px;flex-wrap:wrap;background:var(--panel-2);border:1px solid var(--border);border-radius:999px;padding:4px;margin-bottom:0;}
+.tabs-main-pill{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:999px;background:var(--accent);box-shadow:0 2px 8px rgba(232,98,44,.35);transition:left .4s cubic-bezier(.65,0,.35,1),width .4s cubic-bezier(.65,0,.35,1);z-index:0;pointer-events:none;}
+.tab-main{
+  position:relative;z-index:1;font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.3px;
+  padding:10px 16px;cursor:pointer;color:var(--text-dim);background:transparent;border:none;
+  border-radius:999px;user-select:none;transition:color .3s ease;white-space:nowrap;
+}
+.tab-main:hover{color:var(--text);}
+.tab-main.active{color:#1b1000;}
+.tab-main .n{color:var(--accent);margin-right:6px;transition:color .3s ease;}
+.tab-main.active .n{color:#1b1000;}
+
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:20px;margin-top:16px;}
+
+.field-row{display:flex;align-items:center;gap:10px;margin-bottom:11px;flex-wrap:wrap;}
+.field-row label{flex:0 0 auto;min-width:230px;font-size:13px;color:var(--text-dim);}
+.field-row .hint{font-size:11px;color:var(--text-faint);flex-basis:100%;margin-top:-6px;font-family:var(--mono);}
+input[type=text],input[type=number],select,textarea{
+  background:var(--panel-2);border:1px solid var(--border);color:var(--text);
+  font-family:var(--mono);font-size:13px;padding:7px 9px;border-radius:4px;width:130px;
+}
+textarea{width:100%;min-height:80px;font-family:var(--sans);font-size:12.5px;resize:vertical;}
+select{width:auto;min-width:220px;}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--cyan);}
+.unit{font-family:var(--mono);font-size:11.5px;color:var(--text-faint);}
+
+.qty-stepper{display:inline-flex;align-items:center;gap:8px;}
+.step-btn{font-family:var(--mono);font-size:13px;background:var(--panel-2);border:1px solid var(--border);color:var(--text-dim);width:24px;height:24px;line-height:1;border-radius:4px;cursor:pointer;transition:transform 0.15s ease;}
+.step-btn:hover{color:var(--text);border-color:var(--cyan);}
+.step-btn:active{transform:scale(0.9);}
+.step-val{
+  display:inline-block;
+  min-width:2ch;text-align:center;
+  font-variant-numeric:tabular-nums;
+  font-family:var(--mono);font-size:13px;color:var(--text);
+  transition:transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.step-val.bump{transform:scale(1.3);}
+
+.switch{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;width:34px;height:20px;border-radius:999px;background:var(--panel-2);border:1px solid var(--border);cursor:pointer;padding:0;}
+.switch.on{background:var(--accent-dim);border-color:var(--accent);}
+.switch-knob{position:absolute;top:1px;left:1px;width:16px;height:16px;border-radius:50%;background:var(--text-faint);
+  transition:transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1),background 0.3s;}
+.switch.on .switch-knob{transform:translateX(14px);background:var(--accent);}
+.switch.disabled{cursor:default;opacity:.55;}
+.switch.disabled.on{background:var(--panel-2);border-color:var(--border);}
+.switch.disabled.on .switch-knob{background:var(--text-faint);}
+
+h3.section-title{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--accent);font-family:var(--mono);margin:22px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border-soft);}
+h3.section-title:first-child{margin-top:0;}
+h4.sub-title{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--cyan);font-family:var(--mono);margin:14px 0 8px;}
+
+.rows{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
+.wall-block{display:flex;flex-direction:column;gap:6px;}
+.wall-openings{display:flex;flex-direction:column;gap:6px;margin:0 0 4px 26px;padding-left:12px;border-left:2px solid var(--border-soft);}
+.wall-openings .row-item{background:var(--panel);}
+.row-item{display:flex;align-items:center;gap:8px;background:var(--panel-2);border:1px solid var(--border-soft);border-radius:4px;padding:7px 9px;}
+.row-item .idx{font-family:var(--mono);font-size:11px;color:var(--text-faint);width:18px;}
+.row-item input{width:90px;}
+.row-item .rm{margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--text-faint);border-radius:4px;width:26px;height:26px;cursor:pointer;font-size:14px;line-height:1;}
+.row-item .row-label{font-family:var(--sans);font-size:13px;color:var(--text-dim);line-height:1.45;}
+.row-item .row-label .sub{color:var(--text-faint);}
+.row-item .rm:hover{color:var(--accent);border-color:var(--accent-dim);}
+
+.btn{font-family:var(--mono);font-size:12px;background:var(--panel-2);border:1px dashed var(--border);color:var(--text-dim);padding:7px 12px;border-radius:4px;cursor:pointer;}
+.btn:hover{color:var(--text);border-color:var(--cyan);}
+.btn-solid{font-family:var(--mono);font-size:12px;background:var(--accent);border:1px solid var(--accent);color:#1b1000;font-weight:600;padding:8px 14px;border-radius:4px;cursor:pointer;}
+.btn-solid:hover{filter:brightness(1.08);}
+.btn-ghost{font-family:var(--mono);font-size:11.5px;background:transparent;border:1px solid var(--border);color:var(--text-dim);padding:6px 10px;border-radius:4px;cursor:pointer;}
+.btn-ghost:hover{border-color:var(--cyan);color:var(--text);}
+.btn-danger:hover{border-color:#b3452c;color:#e8622c;}
+
+.import-box{background:var(--panel-2);border:1px dashed var(--border);border-radius:6px;padding:12px 14px;margin-bottom:18px;}
+.import-box .note{font-family:var(--mono);font-size:11px;color:var(--text-faint);margin-top:6px;}
+.import-result{font-family:var(--mono);font-size:11.5px;color:var(--cyan);margin-top:8px;min-height:14px;}
+
+.results{margin-top:22px;padding-top:16px;border-top:1px dashed var(--border);}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;}
+.res-card{background:var(--panel-2);border:1px solid var(--border-soft);border-radius:5px;padding:12px 14px;}
+.res-card .label{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
+.dim{display:flex;align-items:center;gap:6px;}
+.dim .tick{width:1px;height:10px;background:var(--cyan);}
+.dim .line{flex:0 0 10px;height:1px;background:var(--cyan);}
+.dim .val{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--text);}
+.dim .u{font-family:var(--mono);font-size:12px;color:var(--text-faint);}
+.cost-total{margin-top:14px;padding:12px 14px;background:rgba(232,98,44,.08);border:1px solid var(--accent-dim);border-radius:5px;display:flex;justify-content:space-between;align-items:center;}
+.cost-total .l{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--text-dim);}
+.cost-total .v{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--accent);}
+
+.price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 16px;}
+.price-item{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.price-item label{font-size:12px;color:var(--text-dim);}
+.price-item input{width:90px;}
+
+table.summary{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;}
+table.summary th{text-align:left;color:var(--text-dim);font-weight:500;text-transform:uppercase;font-size:10.5px;letter-spacing:.6px;padding:6px 8px;border-bottom:1px solid var(--border);}
+table.summary td{padding:7px 8px;border-bottom:1px solid var(--border-soft);}
+table.summary tr:last-child td{border-bottom:none;}
+table.summary td.num{font-weight:600;color:var(--text);text-align:right;}
+table.summary tr.section td{color:var(--accent);font-family:var(--mono);text-transform:uppercase;font-size:10.5px;letter-spacing:.8px;padding-top:16px;border-bottom:1px solid var(--border-soft);}
+table.summary tr.subtotal td{color:var(--cyan);font-weight:600;border-top:1px solid var(--border-soft);}
+table.summary tr.grand td{font-size:15px;color:var(--accent);font-weight:700;padding-top:14px;}
+table.summary td .meta{display:block;font-size:11px;color:var(--text-faint);margin-top:2px;}
+
+.proj-list{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+.proj-row{display:flex;align-items:center;gap:10px;background:var(--panel-2);border:1px solid var(--border-soft);border-radius:5px;padding:10px 12px;}
+.proj-row.card{cursor:pointer;}
+.proj-row.card .actions{cursor:auto;}
+.card-details{max-height:0;opacity:0;overflow:hidden;margin-top:0;
+  transition:max-height 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease, margin-top 0.3s ease;}
+.proj-row.card.expanded .card-details{max-height:160px;opacity:1;margin-top:6px;}
+.proj-row .pname{font-family:var(--mono);font-size:13px;font-weight:600;}
+.proj-row .pname .sub{color:var(--text-faint);font-weight:400;font-size:11.5px;}
+.proj-row .pdate{font-family:var(--mono);font-size:11px;color:var(--text-faint);margin-top:3px;}
+.proj-row .actions{margin-left:auto;display:flex;gap:6px;}
+.empty{color:var(--text-faint);font-family:var(--mono);font-size:12px;padding:14px 0;}
+
+.save-row{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap;}
+.save-row input{width:220px;}
+
+.notice{font-family:var(--mono);font-size:11px;color:var(--text-faint);margin-top:14px;}
+.export-row{display:flex;gap:10px;margin:16px 0 4px;flex-wrap:wrap;}
+
+.geo-auto{background:var(--panel-2);border:1px solid var(--border-soft);border-radius:6px;padding:10px 14px;margin-bottom:16px;}
+.geo-auto summary{cursor:pointer;font-family:var(--mono);font-size:11.5px;color:var(--cyan);text-transform:uppercase;letter-spacing:.6px;list-style:none;}
+.geo-auto summary::-webkit-details-marker{display:none;}
+.geo-auto summary::before{content:'▸ ';}
+.geo-auto[open] summary::before{content:'▾ ';}
+.geo-auto .body{margin-top:12px;}
+.geo-auto .result-line{font-family:var(--mono);font-size:12.5px;color:var(--text);margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);}
+
+.warn{display:flex;gap:8px;align-items:flex-start;background:rgba(232,98,44,.08);border-left:3px solid var(--accent);border-radius:3px;padding:8px 10px;margin-bottom:8px;font-size:12px;color:#f0c4ab;}
+.warn .ic{color:var(--accent);font-family:var(--mono);flex:0 0 auto;}
+.warnings{margin-bottom:16px;}
+
+@media (max-width:640px){
+  body{padding:10px;}
+  .head{flex-direction:column;align-items:flex-start;}
+  .field-row{flex-direction:column;align-items:flex-start;gap:6px;}
+  .field-row label{min-width:0;}
+  input[type=text],input[type=number],select{width:100%;}
+  .price-grid{grid-template-columns:1fr;}
+  .row-item{flex-wrap:wrap;}
+  .row-item input{width:calc(50% - 20px);}
+  table.summary{font-size:11px;}
+  .tab{padding:8px 10px;font-size:11px;}
+  #print-report{width:100%;}
+}
+
+#print-report{position:absolute;left:-10000px;top:0;width:794px;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;padding:36px;}
+@media print{
+  body *{visibility:hidden;}
+  #print-report,#print-report *{visibility:visible;}
+  #print-report{position:absolute;left:0;top:0;width:100%;padding:20px;}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ---------- static data ---------- */
+const MIXES = {
+  knauf_rotband:{label:'Knauf Ротбанд (гипсовая, ручная)', norm:0.85},
+  knauf_mp75:{label:'Knauf МП-75 (гипсовая, машинная)', norm:0.90},
+  volma_sloy:{label:'Волма-Слой (гипсовая, ручная, аналог Ротбанд)', norm:0.85},
+  gypsum_machine_generic:{label:'Гипсовая машинная, другой бренд', norm:0.90},
+  gypsum_manual_generic:{label:'Гипсовая ручная, другой бренд', norm:0.85},
+  cement_machine:{label:'Цементно-песчаная, машинная', norm:1.70},
+  cement_manual:{label:'Цементно-песчаная, ручная', norm:1.65},
+  lime_cement:{label:'Известково-цементная', norm:1.50},
+  acrylic:{label:'Акриловая (готовая, декоративная)', norm:2.2, readyMix:true},
+  silicate_silicone:{label:'Силикатно-силиконовая (готовая, декоративная)', norm:2.5, readyMix:true},
+  silicone:{label:'Силиконовая (готовая, декоративная)', norm:2.0, readyMix:true},
+  custom:{label:'Своя норма (ввести вручную)', norm:null}
+};
+
+const CATALOG_CATEGORIES = {
+  plaster:{label:'Штукатурка', subtypes:{mix:'Смесь (штукатурка)', readymix:'Готовая смесь (декоративная)', primer:'Грунтовка'}},
+  soffit:{label:'Софиты', subtypes:{panel:'Панель софита', jprofile:'J-профиль (рейка)', screw:'Крепёж'}},
+  gutter:{label:'Водосток', subtypes:{
+    gutter_seg:'Желоб (сегмент)', connector:'Соединитель желоба', bracket:'Кронштейн желоба',
+    corner:'Угол', endcap:'Заглушка', funnel:'Воронка', pipe_seg:'Труба (сегмент)', clamp:'Хомут трубы', elbow:'Колено/отвод'
+  }}
+};
+const SUBTYPE_FIELDS = {
+  mix:['weightKg','norm','price'], readymix:['weightKg','norm','price'], primer:['norm','price'],
+  panel:['lengthM','widthM','price'], jprofile:['lengthM','price'], screw:['price'],
+  gutter_seg:['lengthM','price'], connector:['price'], bracket:['price'], corner:['price'],
+  endcap:['price'], funnel:['price'], pipe_seg:['lengthM','price'], clamp:['price'], elbow:['price']
+};
+const NORM_LABEL = { mix:'Норма расхода, кг/м²·мм', readymix:'Расход, кг/м² (без учёта толщины)', primer:'Расход, л/м²' };
+const MATERIAL_SYSTEMS = {
+  pvc:'ПВХ',
+  metal:'Металл'
+};
+const PROJECT_HEIGHT_DEFAULT = 2.7;
+const ROOF_PART_TYPES = {
+  extension:'Пристройка',
+  canopy:'Навес',
+  garage:'Гараж',
+  other:'Другая часть'
+};
+const EXTRA_OBJECT_TYPES = {
+  column_rect:{label:'Колонна прямоугольная', dims:'perimeter_height', result:'периметр × высота × шт'},
+  column_round:{label:'Колонна круглая', dims:'diameter_height', result:'π × диаметр × высота × шт'},
+  plinth:{label:'Цоколь / пояс', dims:'length_height', result:'длина × высота × шт'},
+  rectangle:{label:'Нестандартный прямоугольник', dims:'length_height', result:'длина × высота × шт'},
+  triangle:{label:'Нестандартный треугольник', dims:'length_height_half', result:'основание × высота ÷ 2 × шт'},
+  manual:{label:'Другая формула / площадь вручную', dims:'manual', result:'площадь × шт'}
+};
+
+function uid(){return Math.random().toString(36).slice(2,9);}
+
+function defaultBuilding(){
+  return {
+    walls:[{id:uid(),name:'Стена 1',shape:'rect',length:0,height:PROJECT_HEIGHT_DEFAULT}],
+    openings:[],
+    extras:[]
+  };
+}
+function defaultExtraObject(){
+  return {id:uid(),name:'',type:'rectangle',length:0,height:0,diameter:0,perimeter:0,area:0,qty:1};
+}
+function defaultRoofPart(type){
+  const label = ROOF_PART_TYPES[type] || ROOF_PART_TYPES.other;
+  return {id:uid(),name:label,type:type||'other',enabled:true,roofType:'gable',length:0,width:0,gableOverhang:0.4,eaveOverhang:0.4};
+}
+function defaultPlasterZone(name){
+  return {
+    id:uid(), name:name||'Зона', color:'', enabled:true,
+    wallIds:[], openingIds:[], extraIds:[],
+    ignoreOpenings:false,
+    thickness:15,
+    mixType:'knauf_mp75',
+    customNorm:1.0,
+    customReadyMix:false,
+    customMixName:'',
+    mixContainerType:'мешок', mixSku:'', mixShop:'',
+    bagWeight:30,
+    waste:10,
+    primerEnabled:true,
+    primerConsumption:0.12,
+    primerLayers:1,
+    primerProductName:'',
+    primerContainerType:'ведро', primerSku:'', primerShop:'',
+    mixPricePerBag:0,
+    primerPackageVolume:10,
+    primerPricePerPackage:0
+  };
+}
+const CONTAINER_TYPES = ['мешок','ведро','канистра','коробка','рулон','упаковка','шт'];
+const RAL_COLORS = {
+  1000:'#CDBA88',1001:'#D0B084',1002:'#D2AA6D',1003:'#F9A800',1004:'#E4A010',1005:'#D3A029',
+  1011:'#8A6642',1013:'#EAE6CA',1014:'#E1CC4F',1015:'#E6D690',1016:'#EDFF21',1017:'#F6A950',
+  1018:'#FAD201',1019:'#B8A992',1020:'#B0AA71',1021:'#F9DA13',1023:'#FAD201',1024:'#AEA04B',
+  1027:'#9D9101',1028:'#F4A900',1032:'#D6AE01',1033:'#F3A505',1034:'#EFA94A',
+  2000:'#ED760E',2001:'#C93C20',2002:'#CB2821',2003:'#FF7514',2004:'#F44611',2008:'#F75E25',
+  2009:'#F54021',2010:'#D84B20',2011:'#EC7C26',2012:'#E55137',
+  3000:'#AF2B1E',3001:'#A52019',3002:'#A2231D',3003:'#9B111E',3004:'#75151E',3005:'#5E2129',
+  3007:'#412227',3009:'#642424',3011:'#781F19',3013:'#A52019',3014:'#D36E70',3016:'#AC4034',
+  3017:'#D3545F',3018:'#D14152',3020:'#CC0605',3022:'#D95030',3027:'#B32821',3031:'#AC323D',
+  4001:'#6D3F5B',4002:'#922B3E',4003:'#DE4C8A',4004:'#641C34',4005:'#6C4675',4006:'#A03472',
+  4007:'#4A192C',4008:'#924E7D',4009:'#A18594',
+  5000:'#354D73',5001:'#1F3438',5002:'#20214F',5003:'#1D1E33',5004:'#18171C',5005:'#1E2460',
+  5007:'#3E5F8A',5008:'#26252D',5009:'#025669',5010:'#0E294B',5011:'#231A24',5012:'#3B83BD',
+  5013:'#1E213D',5014:'#606E8C',5015:'#2271B3',5017:'#063971',5018:'#3F888F',5019:'#1B5583',
+  5020:'#1D334A',5021:'#256D7B',5022:'#252850',5023:'#49678D',5024:'#5D9B9B',
+  6000:'#316650',6001:'#287233',6002:'#2D572C',6003:'#424632',6004:'#1F3A3D',6005:'#2F4538',
+  6006:'#3E3B32',6007:'#343E40',6008:'#39352A',6009:'#31372B',6010:'#35682D',6011:'#587246',
+  6012:'#343E40',6013:'#6C7156',6014:'#47402E',6015:'#3B3C36',6016:'#1E5945',6017:'#4C9141',
+  6018:'#57A639',6019:'#BDECB6',6020:'#2E3A23',6021:'#89AC76',6022:'#25221B',6024:'#308446',
+  6025:'#3D642D',6026:'#015D52',6027:'#84C3BE',6028:'#2C5545',6029:'#20603D',6032:'#2E5A3A',
+  6033:'#478A84',6034:'#7FB0B2',
+  7000:'#78858B',7001:'#8A9597',7002:'#7E7B52',7003:'#6C7059',7004:'#969992',7005:'#646B63',
+  7006:'#6D6552',7008:'#6A5F31',7009:'#4D5645',7010:'#4C514A',7011:'#434B4D',7012:'#4E5754',
+  7013:'#4C4A44',7015:'#434750',7016:'#293133',7021:'#23282B',7022:'#332F2C',7023:'#686C5E',
+  7024:'#474A51',7026:'#2F353B',7030:'#8B8C7A',7031:'#474B4E',7032:'#B8B799',7033:'#7D8471',
+  7034:'#8F8B66',7035:'#D7D7D7',7036:'#7F7679',7037:'#7D7F7D',7038:'#B5B8B1',7039:'#6C6960',
+  7040:'#9DA1AA',7042:'#8D948D',7043:'#4E5451',7044:'#CAC4B0',7045:'#909090',7046:'#82898F',
+  7047:'#D0D0D0',7048:'#898176',
+  8000:'#826C34',8001:'#955F20',8002:'#6C3B2A',8003:'#734222',8004:'#8E402A',8007:'#59351F',
+  8008:'#6F4F28',8011:'#5A3A29',8012:'#673831',8014:'#403A3A',8015:'#633A34',8016:'#4C2F27',
+  8017:'#442F29',8019:'#3D3635',8022:'#211F20',8023:'#A65E2E',8024:'#79553D',8025:'#755C48',
+  8028:'#4E3B31',8029:'#763C28',
+  9001:'#FDF4E3',9002:'#E7EBDA',9003:'#F4F4F4',9004:'#282828',9005:'#0A0A0A',9006:'#A5A5A5',
+  9007:'#8F8F8F',9010:'#FFFFFF',9011:'#1C1C1C',9016:'#F6F6F6',9017:'#1E1E1E',9018:'#D7D7D7',
+  9022:'#9C9C9C',9023:'#828282'
+};
+function ralSwatch(colorText){
+  if(!colorText) return '';
+  const m = colorText.match(/(\d{4})/);
+  let hex = m && RAL_COLORS[+m[1]] ? RAL_COLORS[+m[1]] : null;
+  if(!hex){
+    let h=0; for(let i=0;i<colorText.length;i++) h = (h*31+colorText.charCodeAt(i))|0;
+    hex = `hsl(${Math.abs(h)%360},45%,45%)`;
+  }
+  return `<span class="zone-swatch" style="background:${hex}" title="${colorText}"></span>`;
+}
+function defaultCatalogForm(){
+  return {editingId:null, category:'plaster', subtype:'mix', materialSystem:'pvc', name:'', country:'', containerType:'мешок', sku:'', shop:'', lengthM:0, widthM:0, weightKg:0, packageQty:0, packageUnit:'кг', norm:0, price:0, importText:''};
+}
+
+function defaultState(){
+  const building = defaultBuilding();
+  const zone0 = defaultPlasterZone('Зона 1');
+  zone0.wallIds = building.walls.map(w=>w.id);
+  return {
+    activeTab:'building',
+    projectName:'',
+    objectAddress:'',
+    notes:'',
+    settings:{unit:'m', disabledPresets:[], roundPackages:true},
+    catalogForm: defaultCatalogForm(),
+    building: building,
+    shared:{
+      eavePerimeter:0,
+      projectHeight:PROJECT_HEIGHT_DEFAULT,
+      roofType:'gable',
+      buildingLength:0,
+      buildingWidth:0,
+      gableOverhang:0.4,
+      eaveOverhang:0.4,
+      parts:[]
+    },
+    plaster:{enabled:true, activeZoneId:zone0.id, zones:[zone0]},
+    soffit:{
+      materialSystem:'pvc',
+      perimeter:0,
+      width:0.5,
+      perfPercent:50,
+      panelLength:3.66,
+      panelWidth:0.25,
+      waste:10,
+      jBarLength:3,
+      screwsPerM2:8,
+      pricePerPanel:0,
+      priceJBar:0,
+      priceScrew:0
+    },
+    gutter:{
+      materialSystem:'pvc',
+      perimeter:0,
+      gutterSegLength:3,
+      funnelsCount:2,
+      cornersCount:0,
+      downpipeHeight:3,
+      downpipeSegLength:3,
+      bracketStepCm:60,
+      clampStepM:1.5,
+      endCaps:2,
+      elbowsPerFunnel:2,
+      priceGutterSeg:0,
+      priceConnector:0,
+      priceBracket:0,
+      priceCorner:0,
+      priceEndCap:0,
+      priceFunnel:0,
+      pricePipeSeg:0,
+      priceClamp:0,
+      priceElbow:0
+    }
+  };
+}
+
+let state = defaultState();
+const STORAGE_PREFIX = 'project:';
+const DRAFT_KEY = 'current-draft';
+const CATALOG_KEY = 'catalog-items';
+const PRICE_HISTORY_KEY = 'price-history';
+const DB_VERSION = 1;
+let savedProjects = [];
+let catalogItems = [];
+let priceHistory = [];
+
+/* ---------- storage (с резервным вариантом на случай запуска вне превью Claude) ---------- */
+const AppStorage = (function(){
+  if(window.storage && typeof window.storage.get==='function'){
+    return window.storage;
+  }
+  let useLS = true;
+  try{ localStorage.setItem('__probe__','1'); localStorage.removeItem('__probe__'); }catch(e){ useLS=false; }
+  let mem = {};
+  const pfx = k => 'roofcalc:'+k;
+  console.warn('window.storage недоступен (файл открыт не в превью Claude) — используется резервное хранилище: '+(useLS?'localStorage браузера':'память вкладки (без сохранения между сессиями)'));
+  return {
+    async get(key){
+      if(useLS){ const v=localStorage.getItem(pfx(key)); if(v===null) throw new Error('not found'); return {key,value:v}; }
+      if(!(key in mem)) throw new Error('not found'); return {key,value:mem[key]};
+    },
+    async set(key,value){
+      if(useLS) localStorage.setItem(pfx(key), value); else mem[key]=value;
+      return {key,value};
+    },
+    async delete(key){
+      if(useLS) localStorage.removeItem(pfx(key)); else delete mem[key];
+      return {key,deleted:true};
+    },
+    async list(prefix){
+      if(useLS){
+        const keys=[];
+        for(let i=0;i<localStorage.length;i++){
+          const k=localStorage.key(i);
+          if(k && k.indexOf('roofcalc:')===0){ const orig=k.slice(9); if(!prefix||orig.indexOf(prefix)===0) keys.push(orig); }
+        }
+        return {keys};
+      }
+      return {keys:Object.keys(mem).filter(k=>!prefix||k.indexOf(prefix)===0)};
+    }
+  };
+})();
+
+async function loadCatalog(){
+  try{ const r = await AppStorage.get(CATALOG_KEY); catalogItems = (r&&r.value) ? JSON.parse(r.value) : []; }
+  catch(e){ catalogItems = []; }
+  normalizeCatalogItems();
+}
+async function saveCatalog(){
+  try{ await AppStorage.set(CATALOG_KEY, JSON.stringify(catalogItems)); }
+  catch(e){ console.error('catalog save failed', e); }
+}
+async function loadPriceHistory(){
+  try{ const r = await AppStorage.get(PRICE_HISTORY_KEY); priceHistory = (r&&r.value) ? JSON.parse(r.value) : []; }
+  catch(e){ priceHistory = []; }
+}
+async function savePriceHistory(){
+  try{ await AppStorage.set(PRICE_HISTORY_KEY, JSON.stringify(priceHistory)); }
+  catch(e){ console.error('price history save failed', e); }
+}
+function priceHistoryFor(productId){
+  return priceHistory.filter(p=>p.productId===productId).sort((a,b)=>new Date(b.date)-new Date(a.date));
+}
+async function recordPriceChange(productId, price, shop){
+  if(!(num(price)>0)) return;
+  const hist = priceHistoryFor(productId);
+  if(hist.length && num(hist[0].price)===num(price) && (hist[0].shop||'')===(shop||'')) return;
+  priceHistory.push({id:uid(), productId, price:num(price), shop:shop||'', date:new Date().toISOString()});
+  await savePriceHistory();
+}
+async function exportDb(){
+  const projects = [];
+  for(const name of savedProjects){
+    try{ const r = await AppStorage.get(STORAGE_PREFIX+name); if(r&&r.value) projects.push({name, data:JSON.parse(r.value)}); }
+    catch(e){ console.error('export: project read failed', name, e); }
+  }
+  const payload = {
+    meta:{version:DB_VERSION, exportedAt:new Date().toISOString()},
+    settings: state.settings,
+    products: catalogItems,
+    priceHistory: priceHistory,
+    projects: projects
+  };
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'stroycalc-db-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+async function importDbFile(file){
+  let payload;
+  try{ payload = JSON.parse(await file.text()); }
+  catch(e){ alert('Не удалось прочитать файл — это не корректный JSON.'); return; }
+  if(!payload || typeof payload!=='object'){ alert('Неверный формат файла БД.'); return; }
+  const pCount = (payload.products||[]).length, hCount = (payload.priceHistory||[]).length, prCount = (payload.projects||[]).length;
+  const ok = confirm(`Импортировать из файла:\n— товаров каталога: ${pCount}\n— записей истории цен: ${hCount}\n— проектов: ${prCount}\n\nСовпадающие по id (товары/история) или названию (проекты) записи будут обновлены, остальные — добавлены. Существующие данные, которых нет в файле, не удаляются.`);
+  if(!ok) return;
+  (payload.products||[]).forEach(p=>{
+    if(!p || !p.id) return;
+    const idx = catalogItems.findIndex(i=>i.id===p.id);
+    if(idx>-1) catalogItems[idx] = p; else catalogItems.push(p);
+  });
+  normalizeCatalogItems();
+  await saveCatalog();
+  (payload.priceHistory||[]).forEach(h=>{
+    if(!h || !h.id) return;
+    const idx = priceHistory.findIndex(i=>i.id===h.id);
+    if(idx>-1) priceHistory[idx] = h; else priceHistory.push(h);
+  });
+  await savePriceHistory();
+  for(const pr of (payload.projects||[])){
+    if(!pr || !pr.name) continue;
+    try{ await AppStorage.set(STORAGE_PREFIX+pr.name, JSON.stringify(pr.data)); }
+    catch(e){ console.error('import: project write failed', pr.name, e); }
+  }
+  if(payload.settings && typeof payload.settings==='object'){
+    state.settings = Object.assign({}, state.settings, payload.settings);
+  }
+  await refreshProjectList();
+  saveDraft();
+  render();
+  alert('Импорт завершён.');
+}
+function catalogItemsFor(category){ return catalogItems.filter(i=>i.category===category); }
+function itemNeedsMaterialSystem(item){ return item && (item.category==='soffit' || item.category==='gutter'); }
+function materialSystemLabel(v){ return MATERIAL_SYSTEMS[v] || MATERIAL_SYSTEMS.pvc; }
+function normalizeCatalogItems(){
+  (catalogItems||[]).forEach(i=>{
+    if(itemNeedsMaterialSystem(i) && !MATERIAL_SYSTEMS[i.materialSystem]) i.materialSystem = 'pvc';
+  });
+}
+function activeMaterialSystem(category){
+  if(category==='soffit') return state.soffit.materialSystem || 'pvc';
+  if(category==='gutter') return state.gutter.materialSystem || 'pvc';
+  return '';
+}
+function catalogItemsForActive(category){
+  const system = activeMaterialSystem(category);
+  return catalogItemsFor(category).filter(i=>i.enabled!==false && (!system || (i.materialSystem||'pvc')===system));
+}
+function applyCatalogItem(item){
+  const s = state;
+  if(item.category==='soffit' && item.materialSystem) s.soffit.materialSystem = item.materialSystem;
+  if(item.category==='gutter' && item.materialSystem) s.gutter.materialSystem = item.materialSystem;
+  switch(item.subtype){
+    case 'mix': { const z=activeZone(); z.mixType='custom'; z.customReadyMix=false; z.customMixName=item.name||''; z.customNorm=item.norm?num(item.norm):z.customNorm; z.bagWeight=item.weightKg?num(item.weightKg):z.bagWeight; z.mixPricePerBag=num(item.price); z.mixContainerType=item.containerType||z.mixContainerType; z.mixSku=item.sku||''; z.mixShop=item.shop||''; s.activeTab='plaster'; } break;
+    case 'readymix': { const z=activeZone(); z.mixType='custom'; z.customReadyMix=true; z.customMixName=item.name||''; z.customNorm=item.norm?num(item.norm):z.customNorm; z.bagWeight=item.weightKg?num(item.weightKg):z.bagWeight; z.mixPricePerBag=num(item.price); z.mixContainerType=item.containerType||z.mixContainerType; z.mixSku=item.sku||''; z.mixShop=item.shop||''; s.activeTab='plaster'; } break;
+    case 'primer': { const z=activeZone(); z.primerConsumption=item.norm?num(item.norm):z.primerConsumption; z.primerPackageVolume=item.packageQty?num(item.packageQty):z.primerPackageVolume; z.primerPricePerPackage=num(item.price); z.primerProductName=item.name||''; z.primerContainerType=item.containerType||z.primerContainerType; z.primerSku=item.sku||''; z.primerShop=item.shop||''; s.activeTab='plaster'; } break;
+    case 'panel': s.soffit.panelLength=num(item.lengthM)||s.soffit.panelLength; s.soffit.panelWidth=num(item.widthM)||s.soffit.panelWidth; s.soffit.pricePerPanel=num(item.price); s.activeTab='soffit'; break;
+    case 'jprofile': s.soffit.jBarLength=num(item.lengthM)||s.soffit.jBarLength; s.soffit.priceJBar=num(item.price); s.activeTab='soffit'; break;
+    case 'screw': s.soffit.priceScrew=num(item.price); s.activeTab='soffit'; break;
+    case 'gutter_seg': s.gutter.gutterSegLength=num(item.lengthM)||s.gutter.gutterSegLength; s.gutter.priceGutterSeg=num(item.price); s.activeTab='gutter'; break;
+    case 'connector': s.gutter.priceConnector=num(item.price); s.activeTab='gutter'; break;
+    case 'bracket': s.gutter.priceBracket=num(item.price); s.activeTab='gutter'; break;
+    case 'corner': s.gutter.priceCorner=num(item.price); s.activeTab='gutter'; break;
+    case 'endcap': s.gutter.priceEndCap=num(item.price); s.activeTab='gutter'; break;
+    case 'funnel': s.gutter.priceFunnel=num(item.price); s.activeTab='gutter'; break;
+    case 'pipe_seg': s.gutter.downpipeSegLength=num(item.lengthM)||s.gutter.downpipeSegLength; s.gutter.pricePipeSeg=num(item.price); s.activeTab='gutter'; break;
+    case 'clamp': s.gutter.priceClamp=num(item.price); s.activeTab='gutter'; break;
+    case 'elbow': s.gutter.priceElbow=num(item.price); s.activeTab='gutter'; break;
+  }
+  saveDraft(); render();
+}
+
+/* ---------- helpers ---------- */
+function getDeep(root,path){return path.split('.').reduce((o,k)=>(o==null?o:o[k]),root);}
+function setDeep(root,path,value){
+  const parts = path.split('.');
+  let obj = root;
+  for(let i=0;i<parts.length-1;i++) obj = obj[parts[i]];
+  obj[parts[parts.length-1]] = value;
+}
+function num(v){ if(v===''||v==null) return 0; const n = parseFloat(String(v).replace(/\s/g,'').replace(',','.')); return isNaN(n)?0:n; }
+function fmt(n,d=1){ return (Math.round(n*Math.pow(10,d))/Math.pow(10,d)).toLocaleString('ru-RU',{maximumFractionDigits:d}); }
+function fmtRub(n){ return Math.round(n).toLocaleString('ru-RU')+' ₽'; }
+function ceil(n){ return Math.max(0,Math.ceil(n)); }
+function fmtPack(n){ return fmt(n, state.settings.roundPackages ? 0 : 2); }
+function roundLen(n){ return Math.round(num(n)*1000)/1000; }
+function isMM(){ return state.settings.unit==='mm'; }
+function unitLabel(){ return isMM() ? 'мм' : 'м'; }
+function lenDisp(m){ const v=num(m); return isMM() ? Math.round(v*1000) : v; }
+function lenStep(){ return isMM() ? '1' : '0.01'; }
+function projectHeight(){ return num(state.shared&&state.shared.projectHeight) || PROJECT_HEIGHT_DEFAULT; }
+
+async function saveDraft(){
+  try{ await AppStorage.set(DRAFT_KEY, JSON.stringify(state)); }catch(e){ console.error('draft save failed',e); }
+}
+function activeZone(){
+  const p = state.plaster;
+  return p.zones.find(z=>z.id===p.activeZoneId) || p.zones[0];
+}
+function defaultCatalogFormFor(category, materialSystem){
+  const f = defaultCatalogForm();
+  if(CATALOG_CATEGORIES[category]){
+    f.category = category;
+    f.subtype = Object.keys(CATALOG_CATEGORIES[category].subtypes)[0];
+  }
+  if(f.category==='soffit' || f.category==='gutter'){
+    f.materialSystem = MATERIAL_SYSTEMS[materialSystem] ? materialSystem : activeMaterialSystem(f.category) || 'pvc';
+  }
+  return f;
+}
+function normalizeState(){
+  state.settings = Object.assign({unit:'m',disabledPresets:[],roundPackages:true}, state.settings||{});
+  state.shared = Object.assign({
+    eavePerimeter:0,
+    projectHeight:PROJECT_HEIGHT_DEFAULT,
+    roofType:'gable',
+    buildingLength:0,
+    buildingWidth:0,
+    gableOverhang:0.4,
+    eaveOverhang:0.4,
+    parts:[]
+  }, state.shared||{});
+  if(!Array.isArray(state.shared.parts)) state.shared.parts = [];
+  state.shared.parts.forEach(p=>{
+    if(!p.id) p.id = uid();
+    if(!ROOF_PART_TYPES[p.type]) p.type = 'other';
+    if(!p.name) p.name = ROOF_PART_TYPES[p.type] || 'Часть проекта';
+    if(p.enabled===undefined) p.enabled = true;
+    if(p.roofType!=='hip') p.roofType = 'gable';
+    if(p.gableOverhang===undefined) p.gableOverhang = 0.4;
+    if(p.eaveOverhang===undefined) p.eaveOverhang = 0.4;
+  });
+  if(!Array.isArray(state.settings.disabledPresets)) state.settings.disabledPresets = [];
+  state.catalogForm = Object.assign(defaultCatalogForm(), state.catalogForm||{});
+  if(!state.plaster || !Array.isArray(state.plaster.zones) || state.plaster.zones.length===0){
+    const old = state.plaster||{};
+    const z = Object.assign(defaultPlasterZone('Зона 1'), {
+      walls: Array.isArray(old.walls)&&old.walls.length ? old.walls : undefined,
+      openings: Array.isArray(old.openings) ? old.openings : undefined,
+      thickness: old.thickness, mixType: old.mixType, customNorm: old.customNorm,
+      customReadyMix: old.customReadyMix, customMixName: old.customMixName,
+      bagWeight: old.bagWeight, waste: old.waste,
+      primerEnabled: old.primerEnabled, primerConsumption: old.primerConsumption,
+      primerLayers: old.primerLayers, mixPricePerBag: old.mixPricePerBag, primerPricePerL: old.primerPricePerL
+    });
+    Object.keys(z).forEach(k=>{ if(z[k]===undefined) delete z[k]; });
+    const merged = Object.assign(defaultPlasterZone('Зона 1'), z);
+    state.plaster = {enabled: old.enabled!==false, activeZoneId: merged.id, zones:[merged]};
+  }
+  if(!state.building || !Array.isArray(state.building.walls)) state.building = defaultBuilding();
+  state.soffit = Object.assign({materialSystem:'pvc'}, state.soffit||{});
+  if(!MATERIAL_SYSTEMS[state.soffit.materialSystem]) state.soffit.materialSystem = 'pvc';
+  state.gutter = Object.assign({materialSystem:'pvc'}, state.gutter||{});
+  if(!MATERIAL_SYSTEMS[state.gutter.materialSystem]) state.gutter.materialSystem = 'pvc';
+  if(!Array.isArray(state.building.openings)) state.building.openings = [];
+  if(!Array.isArray(state.building.extras)) state.building.extras = [];
+  state.building.extras.forEach(o=>{
+    if(!o.id) o.id = uid();
+    if(!EXTRA_OBJECT_TYPES[o.type]) o.type = 'rectangle';
+    if(o.qty===undefined) o.qty = 1;
+  });
+  state.building.openings.forEach(o=>{
+    if(o.wallId===undefined) o.wallId='';
+    if(o.frameTop===undefined) o.frameTop=0;
+    if(o.frameRight===undefined) o.frameRight=0;
+    if(o.frameBottom===undefined) o.frameBottom=0;
+    if(o.frameLeft===undefined) o.frameLeft=0;
+    if(o.frameZoneId===undefined) o.frameZoneId='';
+  });
+  state.plaster.zones.forEach(z=>{
+    if(Array.isArray(z.walls)){
+      z.wallIds = (z.wallIds||[]).concat(z.walls.map(w=>{
+        state.building.walls.push(w);
+        return w.id;
+      }));
+      delete z.walls;
+    }
+    if(Array.isArray(z.openings)){
+      z.openingIds = (z.openingIds||[]).concat(z.openings.map(o=>{
+        state.building.openings.push(o);
+        return o.id;
+      }));
+      delete z.openings;
+    }
+    if(!Array.isArray(z.wallIds)) z.wallIds = [];
+    if(!Array.isArray(z.openingIds)) z.openingIds = [];
+    if(!Array.isArray(z.extraIds)) z.extraIds = [];
+    if(typeof z.ignoreOpenings!=='boolean') z.ignoreOpenings = false;
+    if(z.primerPricePerPackage===undefined){
+      z.primerPackageVolume = num(z.primerPackageVolume)||1;
+      z.primerPricePerPackage = num(z.primerPricePerL)||0;
+      delete z.primerPricePerL;
+    }
+    if(z.waste===undefined){
+      z.waste = z.wasteWalls!==undefined ? num(z.wasteWalls) : 10;
+    }
+    delete z.wasteWalls; delete z.wasteExtras; delete z.wasteFrames;
+    if(z.mixContainerType===undefined) z.mixContainerType='мешок';
+    if(z.mixSku===undefined) z.mixSku='';
+    if(z.mixShop===undefined) z.mixShop='';
+    if(z.primerProductName===undefined) z.primerProductName='';
+    if(z.primerContainerType===undefined) z.primerContainerType='ведро';
+    if(z.primerSku===undefined) z.primerSku='';
+    if(z.primerShop===undefined) z.primerShop='';
+  });
+  if(!state.plaster.zones.find(z=>z.id===state.plaster.activeZoneId)) state.plaster.activeZoneId = state.plaster.zones[0].id;
+}
+async function loadDraft(){
+  try{
+    const r = await AppStorage.get(DRAFT_KEY);
+    if(r && r.value) state = Object.assign(defaultState(), JSON.parse(r.value));
+  }catch(e){ /* нет черновика */ }
+  normalizeState();
+}
+async function refreshProjectList(){
+  try{
+    const r = await AppStorage.list(STORAGE_PREFIX);
+    savedProjects = (r && r.keys) ? r.keys.map(k=>k.replace(STORAGE_PREFIX,'')) : [];
+  }catch(e){ savedProjects = []; }
+}
+
+/* ---------- import / parsing ---------- */
+function extractNum(text, re){
+  const m = text.match(re);
+  if(!m) return null;
+  return num(m[1]);
+}
+function parseSpecText(text){
+  // возвращает то, что удалось распознать в тексте характеристик товара
+  const out = {};
+  let m;
+
+  // длина (учитываем мм/см/м)
+  m = text.match(/длин[а-я]*\D{0,10}(\d+(?:[.,]\d+)?)\s*(мм|см|м)\b/i);
+  if(m){ let v=num(m[1]); if(/мм/i.test(m[2])) v/=1000; else if(/см/i.test(m[2])) v/=100; out.lengthM=v; }
+
+  // ширина
+  m = text.match(/ширин[а-я]*\D{0,10}(\d+(?:[.,]\d+)?)\s*(мм|см|м)\b/i);
+  if(m){ let v=num(m[1]); if(/мм/i.test(m[2])) v/=1000; else if(/см/i.test(m[2])) v/=100; out.widthM=v; }
+
+  // вес / масса мешка
+  m = text.match(/(?:вес|масса)\D{0,15}(\d+(?:[.,]\d+)?)\s*кг/i);
+  if(m) out.weightKg = num(m[1]);
+
+  // расход "X кг/м2 на 1мм" или "X кг на м2 при слое 1мм"
+  m = text.match(/расход\D{0,30}(\d+(?:[.,]\d+)?)\s*кг\D{0,15}м[²2]\D{0,15}1\s*мм/i);
+  if(m) out.normPerMm = num(m[1]);
+  else {
+    m = text.match(/расход\D{0,15}(\d+(?:[.,]\d+)?)\s*кг\D{0,10}м[²2]/i);
+    if(m) out.normRaw = num(m[1]); // без привязки к толщине — покажем отдельно
+  }
+
+  // цена
+  m = text.match(/(\d[\d\s]{0,7}(?:[.,]\d+)?)\s*(?:₽|руб)/i);
+  if(m) out.price = num(m[1]);
+
+  return out;
+}
+let importMessages = {}; // транзитные сообщения "распознано..." — не часть состояния, живут только в текущей сессии вкладки
+
+function applyImportToCatalogForm(){
+  const text = (state.catalogForm.importText||'').trim();
+  if(!text) return;
+  if(/^https?:\/\//i.test(text)){
+    importMessages['catalogForm'] = 'Это ссылка — я не могу открыть её из браузерного виджета. Пришли ссылку мне в чат, я открою её и пришлю текст характеристик сюда.';
+    render();
+    return;
+  }
+  const found = parseSpecText(text);
+  const applied = [];
+  if(found.lengthM!=null){ state.catalogForm.lengthM=found.lengthM; applied.push('длина: '+found.lengthM+' м'); }
+  if(found.widthM!=null){ state.catalogForm.widthM=found.widthM; applied.push('ширина: '+found.widthM+' м'); }
+  if(found.weightKg!=null){ state.catalogForm.weightKg=found.weightKg; applied.push('вес: '+found.weightKg+' кг'); }
+  if(found.normPerMm!=null){ state.catalogForm.norm=found.normPerMm; applied.push('норма: '+found.normPerMm); }
+  if(found.price!=null){ state.catalogForm.price=found.price; applied.push('цена: '+found.price+' ₽'); }
+  importMessages['catalogForm'] = applied.length ? ('Распознано — '+applied.join('; ')+'. Проверь и допиши название/категорию.') : 'Не удалось распознать характеристики — впиши значения вручную.';
+  render();
+}
+
+/* ---------- compute ---------- */
+function wallHeightForCalc(w){ return w.shape==='triangle' ? num(w.height) : (num(w.height)||projectHeight()); }
+function wallArea(w){ return w.shape==='triangle' ? num(w.length)*num(w.height)/2 : num(w.length)*wallHeightForCalc(w); }
+function extraObjectArea(o){
+  const qty = Math.max(num(o.qty),0);
+  switch(o.type){
+    case 'column_rect': return num(o.perimeter)*num(o.height)*qty;
+    case 'column_round': return Math.PI*num(o.diameter)*num(o.height)*qty;
+    case 'plinth':
+    case 'rectangle': return num(o.length)*num(o.height)*qty;
+    case 'triangle': return num(o.length)*num(o.height)*qty/2;
+    case 'manual': return num(o.area)*qty;
+    default: return num(o.length)*num(o.height)*qty;
+  }
+}
+function openingOwnerZoneId(o){
+  if(o.wallId){
+    const z = state.plaster.zones.find(z=>(z.wallIds||[]).includes(o.wallId));
+    return z ? z.id : null;
+  }
+  const z = state.plaster.zones.find(z=>(z.openingIds||[]).includes(o.id));
+  return z ? z.id : null;
+}
+function frameAreaFor(o){
+  if(!o.frameZoneId) return 0;
+  const left=num(o.frameLeft), right=num(o.frameRight), top=num(o.frameTop), bottom=num(o.frameBottom);
+  if(left+right+top+bottom<=0) return 0;
+  const outer = (num(o.w)+left+right) * (num(o.h)+top+bottom);
+  const inner = num(o.w)*num(o.h);
+  return Math.max(outer-inner,0) * Math.max(num(o.qty),0);
+}
+function computeZone(z, plasterEnabled){
+  const walls = state.building.walls.filter(w=>(z.wallIds||[]).includes(w.id));
+  const openings = state.building.openings.filter(o=>o.wallId ? (z.wallIds||[]).includes(o.wallId) : (z.openingIds||[]).includes(o.id));
+  const extras = (state.building.extras||[]).filter(o=>(z.extraIds||[]).includes(o.id));
+  const wallsArea = walls.reduce((s,w)=>s+wallArea(w),0);
+  const extrasArea = extras.reduce((s,o)=>s+extraObjectArea(o),0);
+  const openingsArea = openings.reduce((s,o)=>s+num(o.w)*num(o.h)*num(o.qty),0);
+  const frameOutArea = openings.reduce((s,o)=>o.frameZoneId && o.frameZoneId!==z.id ? s+frameAreaFor(o) : s, 0);
+  const frameInArea = state.building.openings.reduce((s,o)=>{
+    if(o.frameZoneId===z.id && openingOwnerZoneId(o)!==z.id) return s+frameAreaFor(o);
+    return s;
+  }, 0);
+  const netWallsArea = z.ignoreOpenings ? wallsArea : Math.max(wallsArea-openingsArea-frameOutArea,0);
+  const netExtrasArea = extrasArea;
+  const netFramesInArea = frameInArea;
+  const netArea = netWallsArea+netExtrasArea+netFramesInArea;
+  const effectiveArea = netArea*(1+num(z.waste)/100);
+  const active = plasterEnabled!==false && z.enabled!==false;
+  const readyMix = z.mixType==='custom' ? !!z.customReadyMix : !!(MIXES[z.mixType]&&MIXES[z.mixType].readyMix);
+  const norm = z.mixType==='custom' ? num(z.customNorm) : MIXES[z.mixType].norm;
+  let kg=0,bags=0,bagsCost=0;
+  if(active){
+    kg = readyMix ? effectiveArea*norm : effectiveArea * num(z.thickness) * norm;
+    const bagsRaw = kg/Math.max(num(z.bagWeight),0.01);
+    bags = state.settings.roundPackages ? ceil(bagsRaw) : bagsRaw;
+    bagsCost = bags*num(z.mixPricePerBag);
+  }
+  let primerL=0,primerPackages=0,primerCost=0;
+  if(active && z.primerEnabled!==false){
+    primerL = effectiveArea * num(z.primerConsumption) * Math.max(num(z.primerLayers),1);
+    const primerPackagesRaw = primerL/Math.max(num(z.primerPackageVolume),0.01);
+    primerPackages = state.settings.roundPackages ? ceil(primerPackagesRaw) : primerPackagesRaw;
+    primerCost = primerPackages*num(z.primerPricePerPackage);
+  }
+  return {id:z.id,name:z.name,color:z.color,wallsArea,extrasArea,openingsArea,frameOutArea,frameInArea,netArea,readyMix,kg,bags,primerL,primerPackages,bagsCost,primerCost,totalCost:bagsCost+primerCost};
+}
+function computePlaster(p){
+  const zones = (p.zones||[]).map(z=>computeZone(z,p.enabled));
+  const sum = k => zones.reduce((s,z)=>s+z[k],0);
+  return {
+    zones,
+    wallsArea:sum('wallsArea'), extrasArea:sum('extrasArea'), openingsArea:sum('openingsArea'), netArea:sum('netArea'),
+    kg:sum('kg'), bags:sum('bags'), primerL:sum('primerL'), primerPackages:sum('primerPackages'),
+    bagsCost:sum('bagsCost'), primerCost:sum('primerCost'), totalCost:sum('totalCost')
+  };
+}
+function computeSoffit(s){
+  const area = num(s.perimeter)*num(s.width);
+  const areaWaste = area*(1+num(s.waste)/100);
+  const panelArea = Math.max(num(s.panelLength)*num(s.panelWidth),0.001);
+  const panelsTotal = ceil(areaWaste/panelArea);
+  const perfPanels = ceil(panelsTotal*num(s.perfPercent)/100);
+  const solidPanels = Math.max(panelsTotal-perfPanels,0);
+  const jLenTotal = num(s.perimeter)*2;
+  const jBars = ceil(jLenTotal/Math.max(num(s.jBarLength),0.1));
+  const screws = ceil(area*num(s.screwsPerM2));
+  const panelsCost = panelsTotal*num(s.pricePerPanel);
+  const jBarsCost = jBars*num(s.priceJBar);
+  const screwsCost = screws*num(s.priceScrew);
+  return {area,panelsTotal,perfPanels,solidPanels,jLenTotal,jBars,screws,panelsCost,jBarsCost,screwsCost,totalCost:panelsCost+jBarsCost+screwsCost};
+}
+function computeGutter(g){
+  const perimeter = num(g.perimeter);
+  const gutterSegments = ceil(perimeter/Math.max(num(g.gutterSegLength),0.1));
+  const connectors = Math.max(gutterSegments-1,0);
+  const brackets = ceil(perimeter/(Math.max(num(g.bracketStepCm),1)/100))+1;
+  const funnels = num(g.funnelsCount);
+  const totalPipeLength = num(g.downpipeHeight)*funnels;
+  const pipeSegments = ceil(totalPipeLength/Math.max(num(g.downpipeSegLength),0.1));
+  const clampsPerPipe = funnels>0 ? ceil(num(g.downpipeHeight)/Math.max(num(g.clampStepM),0.1))+1 : 0;
+  const clampsTotal = clampsPerPipe*funnels;
+  const elbows = num(g.elbowsPerFunnel)*funnels;
+  const corners = num(g.cornersCount);
+  const endCaps = num(g.endCaps);
+  const cost = gutterSegments*num(g.priceGutterSeg) + connectors*num(g.priceConnector) + brackets*num(g.priceBracket)
+    + corners*num(g.priceCorner) + endCaps*num(g.priceEndCap) + funnels*num(g.priceFunnel)
+    + pipeSegments*num(g.pricePipeSeg) + clampsTotal*num(g.priceClamp) + elbows*num(g.priceElbow);
+  return {gutterSegments,connectors,brackets,funnels,totalPipeLength,pipeSegments,clampsTotal,elbows,corners,endCaps,totalCost:cost};
+}
+
+function computeRoofContour(part){
+  const L = num(part.buildingLength!=null ? part.buildingLength : part.length);
+  const W = num(part.buildingWidth!=null ? part.buildingWidth : part.width);
+  if(part.roofType==='hip'){
+    // вальмовая: внешний контур кровли, свес одинаково добавляется к каждой стороне
+    const oe = num(part.eaveOverhang);
+    return 2*(L+2*oe) + 2*(W+2*oe);
+  } else {
+    // двускатная: внешний контур свеса. По длине добавляем фронтонные выносы,
+    // по ширине — карнизные свесы.
+    const og = num(part.gableOverhang);
+    const oe = num(part.eaveOverhang);
+    return 2*(L+2*og) + 2*(W+2*oe);
+  }
+}
+function computeAutoPerimeter(sh){
+  const main = computeRoofContour(sh);
+  const parts = (sh.parts||[]).filter(p=>p.enabled!==false).reduce((s,p)=>s+computeRoofContour(p),0);
+  return roundLen(main + parts);
+}
+
+/* ---------- validation / smart hints ---------- */
+function warnZone(z,zr){
+  const w=[];
+  const t = num(z.thickness);
+  if(!zr.readyMix && t>0 && t<5) w.push('Толщина слоя меньше 5 мм — для большинства гипсовых смесей это ниже минимально рекомендуемой (обычно 5 мм у стен).');
+  if(!zr.readyMix && t>50) w.push('Толщина слоя больше 50 мм за один проход — обычно требует двух слоёв с промежуточной сушкой, проверь по паспорту смеси.');
+  if(zr.netArea>0 && zr.netArea<1) w.push('Площадь стен меньше 1 м² — проверь, не забыл ли ввести длину/высоту стен.');
+  if(num(z.waste)<5) w.push('Запас на потери меньше 5% — на практике редко укладываются день в день, обычно закладывают 10%.');
+  return w;
+}
+function warnPlaster(p,r){
+  const w=[];
+  const multi = (p.zones||[]).length>1;
+  (p.zones||[]).forEach((z,i)=>{
+    const zr = r.zones[i];
+    if(!zr) return;
+    warnZone(z,zr).forEach(msg=>w.push(multi?`[${z.name||'Зона'}] ${msg}`:msg));
+  });
+  return w;
+}
+function warnSoffit(s,r){
+  const w=[];
+  if(num(s.perfPercent)===0) w.push('Перфорированных панелей 0% — без вентиляционных отверстий подкровельное пространство не будет проветриваться, возможен конденсат.');
+  if(num(s.width)>0 && num(s.width)<0.2) w.push('Вылет свеса меньше 20 см — необычно узкий, проверь замер.');
+  if(num(s.perimeter)===0) w.push('Периметр свеса не заполнен — результаты будут нулевыми.');
+  return w;
+}
+function warnGutter(g,r){
+  const w=[];
+  const perimeter=num(g.perimeter);
+  if(perimeter>0){
+    const recommended = Math.max(1,Math.ceil(perimeter/12)); // ориентир: 1 воронка примерно на 10-12 м периметра ската
+    if(r.funnels < recommended) w.push(`При периметре ${fmt(perimeter)} м обычно закладывают не менее ${recommended} воронок(и) (ориентир — 1 воронка на 10–12 м карниза). У тебя указано ${r.funnels}.`);
+  }
+  if(num(g.downpipeHeight)>0 && num(g.downpipeHeight)<1) w.push('Высота трубы меньше 1 м — проверь, не перепутаны ли метры с этажами.');
+  if(perimeter===0) w.push('Периметр карниза не заполнен — результаты будут нулевыми.');
+  return w;
+}
+function renderWarnings(list){
+  if(!list.length) return '';
+  return `<div class="warnings">${list.map(t=>`<div class="warn"><span class="ic">!</span><span>${t}</span></div>`).join('')}</div>`;
+}
+
+function catalogQuickPicker(category){
+  const items = catalogItemsForActive(category);
+  const system = activeMaterialSystem(category);
+  const systemText = system ? ` системы «${materialSystemLabel(system)}»` : '';
+  if(items.length===0) return `<div class="notice" style="margin-top:0;margin-bottom:14px;">В каталоге пока нет активных товаров категории «${CATALOG_CATEGORIES[category].label}»${systemText} — можно добавить на вкладке «Каталог».</div>`;
+  return `<div class="field-row">
+    <label>Материал из каталога${systemText}</label>
+    <select id="catalog-quick-${category}" style="min-width:280px;">
+      ${items.map(i=>`<option value="${i.id}">${i.name||'(без названия)'} — ${CATALOG_CATEGORIES[category].subtypes[i.subtype]||i.subtype}${itemNeedsMaterialSystem(i)?' · '+materialSystemLabel(i.materialSystem||'pvc'):''}</option>`).join('')}
+    </select>
+    <button class="btn-ghost" data-action="apply-catalog-quick" data-tab="${category}">Применить</button>
+  </div>`;
+}
+
+function dimCard(label,val,unit){
+  return `<div class="res-card"><div class="label">${label}</div>
+    <div class="dim"><span class="tick"></span><span class="line"></span><span class="val">${val}</span><span class="u">${unit}</span></div>
+  </div>`;
+}
+
+/* ---------- render ---------- */
+const uiState = {geoAutoOpen:false, mixPresetsOpen:false, expandedCatalog:new Set()};
+
+function roofPartRow(p,i){
+  const fp = `shared.parts.${i}.`;
+  const partContour = computeRoofContour(p);
+  return `
+    <div class="row-item" style="${p.enabled===false?'opacity:.55;':''}">
+      <span class="idx">${i+1}</span>
+      <input type="text" placeholder="название" style="width:140px" data-field="${fp}name" value="${p.name||''}">
+      <select data-field="${fp}type" style="min-width:0;width:135px;">
+        ${Object.entries(ROOF_PART_TYPES).map(([k,v])=>`<option value="${k}" ${p.type===k?'selected':''}>${v}</option>`).join('')}
+      </select>
+      <select data-field="${fp}roofType" style="min-width:0;width:145px;">
+        <option value="gable" ${p.roofType==='gable'?'selected':''}>Двускатная</option>
+        <option value="hip" ${p.roofType==='hip'?'selected':''}>Вальмовая</option>
+      </select>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="длина" data-field="${fp}length" data-type="number" value="${lenDisp(p.length)}">
+      <span class="unit">×</span>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="ширина" data-field="${fp}width" data-type="number" value="${lenDisp(p.width)}">
+      <span class="unit">${unitLabel()}</span>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="${p.roofType==='hip'?'свес':'карниз'}" data-field="${fp}eaveOverhang" data-type="number" value="${lenDisp(p.eaveOverhang)}">
+      ${p.roofType==='hip' ? '' : `<input type="number" step="${lenStep()}" data-unit="length" placeholder="фронтон" data-field="${fp}gableOverhang" data-type="number" value="${lenDisp(p.gableOverhang)}">`}
+      <span class="unit" id="roof-part-perimeter-${i}">${p.enabled===false?'выкл. · ':''}${fmt(partContour)} м</span>
+      <button class="btn-ghost" data-action="toggle-roof-part" data-index="${i}">${p.enabled===false?'Вкл':'Выкл'}</button>
+      <button class="rm" data-action="remove-roof-part" data-index="${i}">×</button>
+    </div>`;
+}
+
+function renderHead(){
+  const partsTotal = (state.shared.parts||[]).filter(p=>p.enabled!==false).reduce((s,p)=>s+computeRoofContour(p),0);
+  return `
+  <div class="head">
+    <div>
+      <h1 id="appTitle" class="shimmer-text" data-scramble-target="StroyKa">StroyKa</h1>
+      <div class="sub">Штукатурка · Софиты · Водосток</div>
+    </div>
+    ${state.projectName ? `<div class="proj-badge">ПРОЕКТ: ${state.projectName}</div>` : `<div class="proj-badge" style="opacity:.5">ПРОЕКТ НЕ СОХРАНЁН</div>`}
+  </div>
+  <div class="geo-bar">
+    <label>Периметр / контур свеса кровли, ${unitLabel()}</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="shared.eavePerimeter" data-type="number" value="${lenDisp(state.shared.eavePerimeter)}">
+    <button class="btn-ghost" data-action="push-perimeter">→ применить к софитам и водостоку</button>
+    <label>Высота проекта, ${unitLabel()}</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="shared.projectHeight" data-type="number" value="${lenDisp(projectHeight())}">
+  </div>
+  <details class="geo-auto" ${uiState.geoAutoOpen?'open':''}>
+    <summary>Авто-расчёт контура свеса по типу кровли и размерам здания</summary>
+    <div class="body">
+      <div class="field-row">
+        <label>Тип кровли</label>
+        <select data-field="shared.roofType">
+          <option value="gable" ${state.shared.roofType==='gable'?'selected':''}>Двускатная (контур: карнизные и фронтонные свесы)</option>
+          <option value="hip" ${state.shared.roofType==='hip'?'selected':''}>Вальмовая (контур свеса по всем 4 сторонам)</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label>Длина здания по стенам</label>
+        <input type="number" step="${lenStep()}" data-unit="length" data-field="shared.buildingLength" data-type="number" value="${lenDisp(state.shared.buildingLength)}">
+        <span class="unit">${unitLabel()}</span>
+      </div>
+      <div class="field-row">
+        <label>Ширина здания по стенам</label>
+        <input type="number" step="${lenStep()}" data-unit="length" data-field="shared.buildingWidth" data-type="number" value="${lenDisp(state.shared.buildingWidth)}">
+        <span class="unit">${unitLabel()}</span>
+      </div>
+      ${state.shared.roofType==='hip' ? `
+      <div class="field-row">
+        <label>Вынос свеса (по всем сторонам)</label>
+        <input type="number" step="${lenStep()}" data-unit="length" data-field="shared.eaveOverhang" data-type="number" value="${lenDisp(state.shared.eaveOverhang)}">
+        <span class="unit">${unitLabel()}</span>
+      </div>` : `
+      <div class="field-row">
+        <label>Карнизный свес (с каждой длинной стороны)</label>
+        <input type="number" step="${lenStep()}" data-unit="length" data-field="shared.eaveOverhang" data-type="number" value="${lenDisp(state.shared.eaveOverhang)}">
+        <span class="unit">${unitLabel()}</span>
+      </div>
+      <div class="field-row">
+        <label>Вынос фронтонного свеса (с каждого торца)</label>
+        <input type="number" step="${lenStep()}" data-unit="length" data-field="shared.gableOverhang" data-type="number" value="${lenDisp(state.shared.gableOverhang)}">
+        <span class="unit">${unitLabel()}</span>
+        <span class="hint">Формула: 2 × (длина + 2 × фронтонный вынос) + 2 × (ширина + 2 × карнизный свес).</span>
+      </div>`}
+      <div class="result-line">Расчётный контур свеса: <b>${fmt(computeAutoPerimeter(state.shared))} м</b>
+        <button class="btn-ghost" data-action="apply-auto-perimeter" style="margin-left:10px;">→ подставить в поле выше</button>
+      </div>
+
+      <h3 class="section-title">Пристройки, навесы, гаражи</h3>
+      <div class="notice" style="margin-top:0;">Каждая часть считается отдельным контуром свеса и добавляется к общему результату. Если кровля примыкает к дому и часть контура не нужна, эту часть можно занести вручную через поле периметра выше.</div>
+      <div class="rows">${(state.shared.parts||[]).map((p,i)=>roofPartRow(p,i)).join('') || `<div class="empty">Нет дополнительных частей проекта</div>`}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <button class="btn" data-action="add-roof-part" data-type="extension">+ пристройка</button>
+        <button class="btn" data-action="add-roof-part" data-type="canopy">+ навес</button>
+        <button class="btn" data-action="add-roof-part" data-type="garage">+ гараж</button>
+        <button class="btn-ghost" data-action="add-roof-part" data-type="other">+ другое</button>
+      </div>
+      <div class="notice">Основное здание: <b>${fmt(computeRoofContour(state.shared))} м</b> · дополнительные части: <b>${fmt(partsTotal)} м</b> · общий контур: <b>${fmt(computeAutoPerimeter(state.shared))} м</b></div>
+    </div>
+  </details>`;
+}
+
+function renderTabs(){
+  const tabs = [
+    ['building','00','Объект'],
+    ['plaster','01','Штукатурка'],
+    ['soffit','02','Софиты'],
+    ['gutter','03','Водосток'],
+    ['catalog','04','Каталог'],
+    ['summary','05','Сводка и отчёт'],
+    ['projects','06','Проекты'],
+    ['settings','07','Настройки']
+  ];
+  return `<div class="tabs-main">
+    <div class="tabs-main-pill"></div>
+    ${tabs.map(([k,n,label])=>
+      `<div class="tab-main ${state.activeTab===k?'active':''}" data-action="set-tab" data-tab="${k}"><span class="n">${n}</span>${label}</div>`
+    ).join('')}
+  </div>`;
+}
+
+function openingRow(o,i){
+  const b = state.building;
+  const hasFrame = num(o.frameTop)+num(o.frameRight)+num(o.frameBottom)+num(o.frameLeft)>0 || o.frameZoneId;
+  const fArea = frameAreaFor(o);
+  return `
+    <div class="wall-block">
+    <div class="row-item">
+      <span class="idx">${i+1}</span>
+      <input type="text" placeholder="напр. Окно кухни" style="width:130px" data-field="building.openings.${i}.name" value="${o.name||''}">
+      <select data-field="building.openings.${i}.wallId" style="min-width:0;width:150px;">
+        <option value="">— не привязан (выбирается вручную)</option>
+        ${b.walls.map(w=>`<option value="${w.id}" ${o.wallId===w.id?'selected':''}>${w.name||(w.shape==='triangle'?'Фронтон':'Стена')}</option>`).join('')}
+      </select>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="ширина" data-field="building.openings.${i}.w" data-type="number" value="${lenDisp(o.w)}">
+      <span class="unit">×</span>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="высота" data-field="building.openings.${i}.h" data-type="number" value="${lenDisp(o.h)}">
+      <span class="unit">${unitLabel()}, ×</span>
+      ${qtyStepper(`building.openings.${i}.qty`, o.qty, 1)}
+      <span class="unit" id="opening-area-${i}">шт = ${fmt(num(o.w)*num(o.h)*num(o.qty))} м²</span>
+      <button class="rm" data-action="remove-building-opening" data-index="${i}">×</button>
+    </div>
+    <details class="geo-auto" style="margin:0 0 4px 26px;" ${hasFrame?'open':''}>
+      <summary>Откосы/рамка другим цветом${fArea>0?` — ${fmt(fArea)} м²`:''}</summary>
+      <div class="body">
+        <div class="field-row">
+          <label style="min-width:0;">Отступы рамки (сверху / справа / снизу / слева)</label>
+          <input type="number" step="${lenStep()}" data-unit="length" style="width:80px" data-field="building.openings.${i}.frameTop" data-type="number" value="${lenDisp(o.frameTop)}">
+          <input type="number" step="${lenStep()}" data-unit="length" style="width:80px" data-field="building.openings.${i}.frameRight" data-type="number" value="${lenDisp(o.frameRight)}">
+          <input type="number" step="${lenStep()}" data-unit="length" style="width:80px" data-field="building.openings.${i}.frameBottom" data-type="number" value="${lenDisp(o.frameBottom)}">
+          <input type="number" step="${lenStep()}" data-unit="length" style="width:80px" data-field="building.openings.${i}.frameLeft" data-type="number" value="${lenDisp(o.frameLeft)}">
+          <span class="unit">${unitLabel()}</span>
+        </div>
+        <div class="field-row">
+          <label>Зона цвета рамки</label>
+          <select data-field="building.openings.${i}.frameZoneId">
+            <option value="">— нет рамки (как основная стена)</option>
+            ${state.plaster.zones.map(z=>`<option value="${z.id}" ${o.frameZoneId===z.id?'selected':''}>${z.name||'Зона'}</option>`).join('')}
+          </select>
+        </div>
+        <div class="notice" style="margin-top:0;">Площадь рамки = (ширина+слева+справа)×(высота+сверху+снизу) − ширина×высота. Вычитается из зоны стены и добавляется в выбранную зону рамки.</div>
+      </div>
+    </details>
+    </div>`;
+}
+function extraObjectRow(o,i){
+  const meta = EXTRA_OBJECT_TYPES[o.type] || EXTRA_OBJECT_TYPES.rectangle;
+  const fp = `building.extras.${i}.`;
+  const dims = {
+    perimeter_height: `
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="периметр, ${unitLabel()}" data-field="${fp}perimeter" data-type="number" value="${lenDisp(o.perimeter)}">
+      <span class="unit">×</span>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="высота, ${unitLabel()}" data-field="${fp}height" data-type="number" value="${lenDisp(o.height)}">`,
+    diameter_height: `
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="диаметр, ${unitLabel()}" data-field="${fp}diameter" data-type="number" value="${lenDisp(o.diameter)}">
+      <span class="unit">× π ×</span>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="высота, ${unitLabel()}" data-field="${fp}height" data-type="number" value="${lenDisp(o.height)}">`,
+    length_height: `
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="длина, ${unitLabel()}" data-field="${fp}length" data-type="number" value="${lenDisp(o.length)}">
+      <span class="unit">×</span>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="высота, ${unitLabel()}" data-field="${fp}height" data-type="number" value="${lenDisp(o.height)}">`,
+    length_height_half: `
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="основание, ${unitLabel()}" data-field="${fp}length" data-type="number" value="${lenDisp(o.length)}">
+      <span class="unit">×</span>
+      <input type="number" step="${lenStep()}" data-unit="length" placeholder="высота, ${unitLabel()}" data-field="${fp}height" data-type="number" value="${lenDisp(o.height)}">
+      <span class="unit">÷ 2</span>`,
+    manual: `
+      <input type="number" step="0.01" placeholder="площадь" data-field="${fp}area" data-type="number" value="${o.area||0}">
+      <span class="unit">м²</span>`
+  }[meta.dims];
+  return `
+    <div class="row-item">
+      <span class="idx">${i+1}</span>
+      <input type="text" placeholder="напр. Колонна входа" style="width:150px" data-field="${fp}name" value="${o.name||''}">
+      <select data-field="${fp}type" style="min-width:0;width:210px;">
+        ${Object.entries(EXTRA_OBJECT_TYPES).map(([k,v])=>`<option value="${k}" ${o.type===k?'selected':''}>${v.label}</option>`).join('')}
+      </select>
+      ${dims}
+      <span class="unit">×</span>
+      ${qtyStepper(`${fp}qty`, o.qty||1, 1)}
+      <span class="unit" id="extra-area-${i}">${meta.result} = ${fmt(extraObjectArea(o))} м²</span>
+      <button class="rm" data-action="remove-extra-object" data-index="${i}">×</button>
+    </div>`;
+}
+function renderBuilding(){
+  const b = state.building;
+  const totalWallsArea = b.walls.reduce((s,w)=>s+wallArea(w),0);
+  const totalOpeningsArea = b.openings.reduce((s,o)=>s+num(o.w)*num(o.h)*num(o.qty),0);
+  const totalExtrasArea = (b.extras||[]).reduce((s,o)=>s+extraObjectArea(o),0);
+  const wallIds = b.walls.map(w=>w.id);
+  const wallsBlock = b.walls.length===0 ? `<div class="empty">Стен нет</div>` : b.walls.map((w,i)=>{
+    const tri = w.shape==='triangle';
+    const usesProjectHeight = !tri && !num(w.height);
+    const wallOpenings = b.openings.map((o,oi)=>({o,oi})).filter(({o})=>o.wallId===w.id);
+    return `
+    <div class="wall-block">
+      <div class="row-item">
+        <span class="idx">${i+1}</span>
+        <input type="text" placeholder="напр. Северная стена" style="width:150px" data-field="building.walls.${i}.name" value="${w.name||''}">
+        <select data-field="building.walls.${i}.shape" style="min-width:0;width:170px;">
+          <option value="rect" ${!tri?'selected':''}>Стена (прямоугольник)</option>
+          <option value="triangle" ${tri?'selected':''}>Фронтон (треугольник)</option>
+        </select>
+        <input type="number" step="${lenStep()}" data-unit="length" placeholder="${tri?'основание':'длина'}, ${unitLabel()}" data-field="building.walls.${i}.length" data-type="number" value="${lenDisp(w.length)}">
+        <span class="unit">×</span>
+        <input type="number" step="${lenStep()}" data-unit="length" placeholder="${tri?'высота до конька':'высота или 0 = высота проекта'}, ${unitLabel()}" data-field="building.walls.${i}.height" data-type="number" value="${lenDisp(w.height)}">
+        <span class="unit" id="wall-area-${i}">${unitLabel()}${tri?' (÷2)':usesProjectHeight?' (высота проекта)':''} = ${fmt(wallArea(w))} м²</span>
+        <button class="rm" data-action="remove-building-wall" data-index="${i}">×</button>
+      </div>
+      <div class="wall-openings">
+        ${wallOpenings.map(({o,oi})=>openingRow(o,oi)).join('')}
+        <button class="btn-ghost" data-action="add-building-opening" data-wall-id="${w.id}">+ добавить проём к этой стене</button>
+      </div>
+    </div>`;}).join('');
+  const unassigned = b.openings.map((o,oi)=>({o,oi})).filter(({o})=>!o.wallId || !wallIds.includes(o.wallId));
+
+  return `
+  <h3 class="section-title">Свесы и геометрия кровли</h3>
+  <div class="notice" style="margin-top:0;">Настраивается вверху страницы — блок «Периметр свеса кровли» и «Авто-расчёт периметра».</div>
+
+  <h3 class="section-title">Внешние стены и фронтоны (с проёмами)</h3>
+  <div class="notice" style="margin-top:0;">Обычная стена с высотой 0 считается по высоте проекта: <b>${fmt(projectHeight())} м</b>. Фронтоны считаются только по собственной высоте до конька.</div>
+  <div class="rows">${wallsBlock}</div>
+  <button class="btn" data-action="add-building-wall">+ добавить стену</button>
+  <button class="btn" data-action="add-building-gable">+ добавить фронтон</button>
+  <div class="notice" id="walls-total-area">Суммарная площадь стен/фронтонов: <b>${fmt(totalWallsArea)} м²</b></div>
+
+  <h3 class="section-title">Дополнительные объекты</h3>
+  <div class="rows">${(b.extras||[]).map((o,i)=>extraObjectRow(o,i)).join('') || `<div class="empty">Нет дополнительных объектов</div>`}</div>
+  <button class="btn" data-action="add-extra-object">+ добавить объект</button>
+  <div class="notice" id="extras-total-area">Суммарная площадь дополнительных объектов: <b>${fmt(totalExtrasArea)} м²</b></div>
+
+  <h3 class="section-title">Проёмы без привязки к стене</h3>
+  <div class="rows">${unassigned.map(({o,oi})=>openingRow(o,oi)).join('') || `<div class="empty">Нет — все проёмы привязаны к стенам</div>`}</div>
+  <button class="btn" data-action="add-building-opening">+ добавить проём</button>
+  <div class="notice" id="openings-total-area">Суммарная площадь всех проёмов: <b>${fmt(totalOpeningsArea)} м²</b></div>
+
+  <div class="notice" style="margin-top:20px;">Эти данные — общий источник. На вкладке «Штукатурка» в каждой цветовой зоне отмечаешь галочками, какие стены/фронтоны/дополнительные объекты/проёмы относятся к этому цвету.</div>`;
+}
+
+function renderPlaster(){
+  const p = state.plaster;
+  const r = computePlaster(p);
+  const z = activeZone();
+  const zi = p.zones.indexOf(z);
+  const zr = r.zones[zi];
+  const fp = `plaster.zones.${zi}.`;
+
+  const wallsRows = state.building.walls.length===0 ? `<div class="empty">Стен пока нет — добавь их на вкладке «Объект».</div>` : state.building.walls.map(w=>{
+    const on = (z.wallIds||[]).includes(w.id);
+    const tri = w.shape==='triangle';
+    const hLabel = tri ? fmt(lenDisp(w.height)) : fmt(lenDisp(wallHeightForCalc(w)));
+    return `
+    <div class="row-item" style="${on?'':'opacity:.5;'}">
+      ${switchHtml(on,'toggle-zone-wall',`data-id="${w.id}"`)}
+      <span class="row-label">${w.name||(tri?'Фронтон':'Стена')}${tri?' (фронтон)':''} — ${fmt(lenDisp(w.length))}×${hLabel} ${unitLabel()}${(!tri&&!num(w.height))?' (высота проекта)':''} = ${fmt(wallArea(w))} м²</span>
+    </div>`;}).join('');
+  const extraRows = (state.building.extras||[]).length===0 ? `<div class="empty">Дополнительных объектов пока нет — добавь их на вкладке «Объект».</div>` : state.building.extras.map(o=>{
+    const on = (z.extraIds||[]).includes(o.id);
+    const meta = EXTRA_OBJECT_TYPES[o.type] || EXTRA_OBJECT_TYPES.rectangle;
+    return `
+    <div class="row-item" style="${on?'':'opacity:.5;'}">
+      ${switchHtml(on,'toggle-zone-extra',`data-id="${o.id}"`)}
+      <span class="row-label">${o.name||meta.label} — ${meta.label}, ${meta.result} = ${fmt(extraObjectArea(o))} м²</span>
+    </div>`;}).join('');
+  const openRows = state.building.openings.length===0 ? `<div class="empty">Проёмов пока нет — добавь их на вкладке «Объект».</div>` : state.building.openings.map(o=>{
+    const linkedWall = o.wallId ? state.building.walls.find(w=>w.id===o.wallId) : null;
+    const on = linkedWall ? (z.wallIds||[]).includes(linkedWall.id) : (z.openingIds||[]).includes(o.id);
+    const areaLabel = `${o.name||'Проём'} — ${fmt(lenDisp(o.w))}×${fmt(lenDisp(o.h))} ${unitLabel()} × ${o.qty} шт = ${fmt(num(o.w)*num(o.h)*num(o.qty))} м²`;
+    if(linkedWall){
+      return `
+    <div class="row-item" style="${on?'':'opacity:.5;'}">
+      ${switchHtml(on,null,'',true)}
+      <span class="row-label">${areaLabel} <span class="sub">— привязан к стене «${linkedWall.name||'без имени'}», следует за ней автоматически</span></span>
+    </div>`;
+    }
+    return `
+    <div class="row-item" style="${on?'':'opacity:.5;'}">
+      ${switchHtml(on,'toggle-zone-opening',`data-id="${o.id}"`)}
+      <span class="row-label">${areaLabel}</span>
+    </div>`;}).join('');
+
+  const zoneTabs = p.zones.map(pz=>`
+    <div class="tab ${pz.id===z.id?'active':''}" data-action="set-plaster-zone" data-id="${pz.id}" style="${pz.enabled===false?'opacity:.5;':''}">
+      ${ralSwatch(pz.color)}${pz.name||'Зона'}${pz.color?' · '+pz.color:''}
+    </div>`).join('');
+
+  return `
+  <h3 class="section-title" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+    <span>Штукатурка — цвета/зоны</span>
+    <span style="display:flex;align-items:center;gap:8px;">
+      <span class="unit" style="text-transform:none;letter-spacing:0;">${p.enabled!==false?'Штукатурка включена':'Штукатурка отключена'}</span>
+      ${switchHtml(p.enabled!==false,'toggle-plaster-enabled')}
+    </span>
+  </h3>
+  <div class="tabs" style="margin-bottom:12px;">${zoneTabs}</div>
+  <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
+    <button class="btn" data-action="add-zone">+ добавить цвет/зону</button>
+    ${p.zones.length>1 ? `<button class="btn-ghost btn-danger" data-action="remove-zone" data-id="${z.id}">Удалить текущую зону</button>
+    <span style="display:flex;align-items:center;gap:8px;">
+      <span class="unit">${z.enabled!==false?'Зона включена':'Зона отключена'}</span>
+      ${switchHtml(z.enabled!==false,'toggle-zone-enabled',`data-id="${z.id}"`)}
+    </span>` : ''}
+  </div>
+  ${p.enabled===false ? `<div class="notice">Штукатурка отключена целиком — материалы и стоимость по разделу не считаются.</div>` : `
+
+  <div class="field-row">
+    <label>Название зоны</label>
+    <input type="text" style="width:220px" data-field="${fp}name" value="${z.name||''}" placeholder="напр. Северный фасад">
+  </div>
+  <div class="field-row">
+    <label>Цвет / расцветка</label>
+    <input type="text" style="width:220px" data-field="${fp}color" value="${z.color||''}" placeholder="напр. RAL 7016 графит">
+  </div>
+  <div class="field-row">
+    <label>Запас на потери</label>
+    ${qtyStepper(`${fp}waste`, z.waste, 0)}
+    <span class="unit">%</span>
+  </div>
+
+  ${catalogQuickPicker('plaster')}
+
+  <h3 class="section-title">Стены/фронтоны в зоне «${z.name||'Зона'}»</h3>
+  <div class="notice" style="margin-top:0;">Отметь галочкой, какие стены и фронтоны красятся этим цветом/продуктом. Список стен и их размеры редактируются на вкладке «Объект».</div>
+  <div class="rows">${wallsRows}</div>
+
+  <h3 class="section-title">Дополнительные объекты в зоне «${z.name||'Зона'}»</h3>
+  <div class="notice" style="margin-top:0;">Колонны, цоколи и другие нестандартные элементы добавляются к площади зоны. Проёмы из них не вычитаются автоматически.</div>
+  <div class="rows">${extraRows}</div>
+
+  <h3 class="section-title" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+    <span>Проёмы в зоне (окна / двери)${z.ignoreOpenings?' — не вычитаются':' — вычитаются из площади'}</span>
+    <span style="display:flex;align-items:center;gap:8px;">
+      <span class="unit" style="text-transform:none;letter-spacing:0;">${z.ignoreOpenings?'Расчёт ковром':'Вычитать проёмы'}</span>
+      ${switchHtml(!z.ignoreOpenings,'toggle-ignore-openings')}
+    </span>
+  </h3>
+  ${z.ignoreOpenings ? `<div class="notice" style="margin-top:0;">Площадь считается «ковром» — по стенам целиком, без вычета окон/дверей. Список проёмов ниже виден для справки, на расчёт не влияет.</div>` : ''}
+  <div class="rows">${openRows}</div>
+
+  <h3 class="section-title">Параметры смеси</h3>
+  ${z.mixType==='custom' ? `<div class="notice" style="margin-top:0;">Материал: <b>${z.customMixName||'применено из каталога'}</b> — норма расхода и тип (обычная/готовая) взяты из карточки каталога. Чтобы изменить, отредактируй товар в каталоге и примени заново.</div>` : `
+  <div class="field-row">
+    <label>Тип смеси</label>
+    <select data-field="${fp}mixType">
+      ${Object.entries(MIXES).filter(([k])=>k!=='custom'&&!state.settings.disabledPresets.includes(k)).map(([k,v])=>`<option value="${k}" ${z.mixType===k?'selected':''}>${v.label}${v.norm?` (${v.norm} кг/м²${v.readyMix?'':'·мм'})`:''}</option>`).join('')}
+    </select>
+  </div>
+  <div class="notice" style="margin-top:0;">Нужна другая смесь? Добавь её как товар в каталоге и примени оттуда «→».</div>`}
+  <div class="field-row">
+    <label>Толщина слоя штукатурки</label>
+    <input type="number" step="1" data-field="${fp}thickness" data-type="number" value="${z.thickness}" ${zr.readyMix?'disabled':''}>
+    <span class="unit">мм${zr.readyMix?' (не используется для готовой смеси)':''}</span>
+  </div>
+  <div class="field-row">
+    <label>Вид тары</label>
+    <select data-field="${fp}mixContainerType">
+      ${CONTAINER_TYPES.map(u=>`<option value="${u}" ${z.mixContainerType===u?'selected':''}>${u}</option>`).join('')}
+    </select>
+  </div>
+  <div class="field-row">
+    <label>Вес мешка</label>
+    <input type="number" step="1" data-field="${fp}bagWeight" data-type="number" value="${z.bagWeight}">
+    <span class="unit">кг</span>
+  </div>
+  <div class="field-row">
+    <label>Артикул смеси <span class="hint" style="flex-basis:auto;margin-top:0;">(необязательно)</span></label>
+    <input type="text" style="width:160px" data-field="${fp}mixSku" value="${z.mixSku||''}">
+    <label style="min-width:0;">Магазин</label>
+    <input type="text" style="width:160px" data-field="${fp}mixShop" value="${z.mixShop||''}">
+  </div>
+
+  <h3 class="section-title" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+    <span>Грунтовка (для этой зоны)</span>
+    <span style="display:flex;align-items:center;gap:8px;">
+      <span class="unit" style="text-transform:none;letter-spacing:0;">${z.primerEnabled!==false?'Грунтовка включена':'Грунтовка отключена'}</span>
+      ${switchHtml(z.primerEnabled!==false,'toggle-primer-enabled')}
+    </span>
+  </h3>
+  ${z.primerEnabled===false ? `<div class="notice" style="margin-top:0;">Грунтовка отключена — не требуется для этой зоны.</div>` : `
+  ${z.primerProductName ? `<div class="notice" style="margin-top:0;">Применено из каталога: <b>${z.primerProductName}</b></div>` : ''}
+  <div class="field-row">
+    <label>Расход на слой</label>
+    <input type="number" step="0.01" data-field="${fp}primerConsumption" data-type="number" value="${z.primerConsumption}">
+    <span class="unit">л/м²</span>
+  </div>
+  <div class="field-row">
+    <label>Количество слоёв</label>
+    <input type="number" step="1" data-field="${fp}primerLayers" data-type="number" value="${z.primerLayers}">
+    <span class="unit">слой(ев)</span>
+  </div>
+  <div class="field-row">
+    <label>Объём упаковки грунтовки</label>
+    <input type="number" step="0.1" data-field="${fp}primerPackageVolume" data-type="number" value="${z.primerPackageVolume}">
+    <span class="unit">л</span>
+  </div>
+  <div class="field-row">
+    <label>Вид тары</label>
+    <select data-field="${fp}primerContainerType">
+      ${CONTAINER_TYPES.map(u=>`<option value="${u}" ${z.primerContainerType===u?'selected':''}>${u}</option>`).join('')}
+    </select>
+  </div>
+  <div class="field-row">
+    <label>Артикул грунтовки <span class="hint" style="flex-basis:auto;margin-top:0;">(необязательно)</span></label>
+    <input type="text" style="width:160px" data-field="${fp}primerSku" value="${z.primerSku||''}">
+    <label style="min-width:0;">Магазин</label>
+    <input type="text" style="width:160px" data-field="${fp}primerShop" value="${z.primerShop||''}">
+  </div>`}
+
+  <h3 class="section-title">Цены (для этой зоны — свой продукт, своя цена)</h3>
+  <div class="price-grid">
+    <div class="price-item"><label>Цена за упаковку (смесь)</label><input type="number" step="1" data-field="${fp}mixPricePerBag" data-type="number" value="${z.mixPricePerBag}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Цена за упаковку (грунтовка)</label><input type="number" step="1" data-field="${fp}primerPricePerPackage" data-type="number" value="${z.primerPricePerPackage}"><span class="unit">₽</span></div>
+  </div>
+  <div class="notice">Стоимость грунтовки считается по кол-ву упаковок (объём слоя ÷ объём упаковки${state.settings.roundPackages?', округление вверх':', без округления'}), не напрямую за литр. Настройка округления — во вкладке «Настройки».</div>
+
+  <div class="results" id="plaster-zone-results">
+    ${plasterZoneResultsHTML(zr)}
+  </div>
+  ${p.zones.length>1 ? `
+  <div class="results" id="plaster-grand-results">
+    ${plasterGrandResultsHTML(r)}
+  </div>` : ''}`}`;
+}
+function plasterZoneResultsHTML(zr){
+  const z = activeZone();
+  return `
+    ${renderWarnings(warnZone(z,zr))}
+    <div class="res-grid">
+      ${dimCard('Площадь зоны (нетто)', fmt(zr.netArea), 'м²')}
+      ${dimCard('Смесь, с запасом', fmt(zr.kg,0), 'кг')}
+      ${dimCard('Тара: '+(z.mixContainerType||'мешок'), fmtPack(zr.bags), 'шт')}
+      ${dimCard('Грунтовка', fmt(zr.primerL,1), 'л')}
+      ${dimCard('Тара: '+(z.primerContainerType||'ведро'), fmtPack(zr.primerPackages), 'шт')}
+    </div>
+    <div class="notice">Брутто: стены/фронтоны ${fmt(zr.wallsArea)} м² · доп. объекты ${fmt(zr.extrasArea||0)} м² · ${activeZone().ignoreOpenings?'проёмы не вычитаются (расчёт ковром)':'вычтено проёмов: '+fmt(zr.openingsArea)+' м²'}${zr.frameOutArea>0?' · отдано под рамки других зон: '+fmt(zr.frameOutArea)+' м²':''}${zr.frameInArea>0?' · получено рамок из других зон: '+fmt(zr.frameInArea)+' м²':''}</div>
+    <div class="cost-total"><span class="l">Стоимость материалов зоны</span><span class="v">${fmtRub(zr.totalCost)}</span></div>`;
+}
+function plasterGrandResultsHTML(r){
+  return `
+    <h4 class="sub-title">Итого по всем зонам/цветам</h4>
+    <div class="res-grid">
+      ${dimCard('Площадь всего', fmt(r.netArea), 'м²')}
+      ${dimCard('Смесь всего', fmt(r.kg,0), 'кг')}
+      ${dimCard('Мешков всего', fmtPack(r.bags), 'шт')}
+    </div>
+    <div class="cost-total"><span class="l">Стоимость материалов — все зоны</span><span class="v">${fmtRub(r.totalCost)}</span></div>`;
+}
+
+function renderSoffit(){
+  const s = state.soffit;
+  const r = computeSoffit(s);
+  return `
+  <h3 class="section-title">Система софитов</h3>
+  <div class="field-row">
+    <label>Материал системы</label>
+    <select data-field="soffit.materialSystem">
+      ${Object.entries(MATERIAL_SYSTEMS).map(([k,v])=>`<option value="${k}" ${s.materialSystem===k?'selected':''}>${v}</option>`).join('')}
+    </select>
+    <span class="hint">Быстрый подбор показывает только товары этой системы, чтобы ПВХ и металл не смешивались.</span>
+  </div>
+  ${catalogQuickPicker('soffit')}
+
+  <h3 class="section-title">Геометрия свеса</h3>
+  <div class="field-row">
+    <label>Периметр свеса (карниз + фронтон)</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="soffit.perimeter" data-type="number" value="${lenDisp(s.perimeter)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+  <div class="field-row">
+    <label>Ширина подшивки (вылет свеса)</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="soffit.width" data-type="number" value="${lenDisp(s.width)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+
+  <h3 class="section-title">Панели</h3>
+  <div class="field-row">
+    <label>Доля перфорированных панелей</label>
+    <input type="number" step="1" data-field="soffit.perfPercent" data-type="number" value="${s.perfPercent}">
+    <span class="unit">%</span>
+  </div>
+  <div class="field-row">
+    <label>Длина панели</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="soffit.panelLength" data-type="number" value="${lenDisp(s.panelLength)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+  <div class="field-row">
+    <label>Рабочая ширина панели</label>
+    <input type="number" step="${isMM()?'1':'0.001'}" data-unit="length" data-field="soffit.panelWidth" data-type="number" value="${lenDisp(s.panelWidth)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+  <div class="field-row">
+    <label>Запас на подрезку</label>
+    <input type="number" step="1" data-field="soffit.waste" data-type="number" value="${s.waste}">
+    <span class="unit">%</span>
+  </div>
+
+  <h3 class="section-title">Профиль и крепёж</h3>
+  <div class="field-row">
+    <label>Длина рейки J-профиля</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="soffit.jBarLength" data-type="number" value="${lenDisp(s.jBarLength)}">
+    <span class="unit">${unitLabel()}</span>
+    <span class="hint">считается по обеим сторонам подшивки (у стены и у лобовой доски) — периметр × 2</span>
+  </div>
+  <div class="field-row">
+    <label>Норма крепежа</label>
+    <input type="number" step="1" data-field="soffit.screwsPerM2" data-type="number" value="${s.screwsPerM2}">
+    <span class="unit">шт/м²</span>
+  </div>
+
+  <h3 class="section-title">Цены</h3>
+  <div class="price-grid">
+    <div class="price-item"><label>Цена панели</label><input type="number" step="1" data-field="soffit.pricePerPanel" data-type="number" value="${s.pricePerPanel}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Цена рейки J-профиля</label><input type="number" step="1" data-field="soffit.priceJBar" data-type="number" value="${s.priceJBar}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Цена крепежа, за шт</label><input type="number" step="0.1" data-field="soffit.priceScrew" data-type="number" value="${s.priceScrew}"><span class="unit">₽</span></div>
+  </div>
+
+  <div class="results">
+    ${renderWarnings(warnSoffit(s,r))}
+    <div class="res-grid">
+      ${dimCard('Площадь подшивки', fmt(r.area), 'м²')}
+      ${dimCard('Панелей всего', fmt(r.panelsTotal,0), 'шт')}
+      ${dimCard('— перфорированных', fmt(r.perfPanels,0), 'шт')}
+      ${dimCard('— сплошных', fmt(r.solidPanels,0), 'шт')}
+      ${dimCard('J-профиль', fmt(r.jLenTotal), 'м')}
+      ${dimCard('Реек J-профиля', fmt(r.jBars,0), 'шт')}
+      ${dimCard('Крепёж', fmt(r.screws,0), 'шт')}
+    </div>
+    <div class="cost-total"><span class="l">Стоимость материалов раздела</span><span class="v">${fmtRub(r.totalCost)}</span></div>
+  </div>`;
+}
+
+function renderGutter(){
+  const g = state.gutter;
+  const r = computeGutter(g);
+  return `
+  <h3 class="section-title">Система водостока</h3>
+  <div class="field-row">
+    <label>Материал системы</label>
+    <select data-field="gutter.materialSystem">
+      ${Object.entries(MATERIAL_SYSTEMS).map(([k,v])=>`<option value="${k}" ${g.materialSystem===k?'selected':''}>${v}</option>`).join('')}
+    </select>
+    <span class="hint">Быстрый подбор показывает только товары этой системы: либо ПВХ, либо металл.</span>
+  </div>
+  ${catalogQuickPicker('gutter')}
+
+  <h3 class="section-title">Желоб</h3>
+  <div class="field-row">
+    <label>Периметр карниза (длина желоба)</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="gutter.perimeter" data-type="number" value="${lenDisp(g.perimeter)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+  <div class="field-row">
+    <label>Длина сегмента желоба</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="gutter.gutterSegLength" data-type="number" value="${lenDisp(g.gutterSegLength)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+  <div class="field-row">
+    <label>Шаг кронштейнов желоба</label>
+    <input type="number" step="1" data-field="gutter.bracketStepCm" data-type="number" value="${g.bracketStepCm}">
+    <span class="unit">см</span>
+  </div>
+  <div class="field-row">
+    <label>Углы желоба (90°)</label>
+    ${qtyStepper('gutter.cornersCount', g.cornersCount, 0)}
+    <span class="unit">шт</span>
+  </div>
+  <div class="field-row">
+    <label>Заглушки желоба</label>
+    ${qtyStepper('gutter.endCaps', g.endCaps, 0)}
+    <span class="unit">шт</span>
+  </div>
+
+  <h3 class="section-title">Водосточные трубы</h3>
+  <div class="field-row">
+    <label>Количество воронок</label>
+    ${qtyStepper('gutter.funnelsCount', g.funnelsCount, 0)}
+    <span class="unit">шт</span>
+  </div>
+  <div class="field-row">
+    <label>Высота трубы (воронка → отмостка)</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="gutter.downpipeHeight" data-type="number" value="${lenDisp(g.downpipeHeight)}">
+    <span class="unit">${unitLabel()}, на 1 воронку</span>
+  </div>
+  <div class="field-row">
+    <label>Длина сегмента трубы</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="gutter.downpipeSegLength" data-type="number" value="${lenDisp(g.downpipeSegLength)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+  <div class="field-row">
+    <label>Шаг хомутов трубы</label>
+    <input type="number" step="${lenStep()}" data-unit="length" data-field="gutter.clampStepM" data-type="number" value="${lenDisp(g.clampStepM)}">
+    <span class="unit">${unitLabel()}</span>
+  </div>
+  <div class="field-row">
+    <label>Колен/отводов на воронку</label>
+    ${qtyStepper('gutter.elbowsPerFunnel', g.elbowsPerFunnel, 0)}
+    <span class="unit">шт</span>
+  </div>
+
+  <h3 class="section-title">Цены</h3>
+  <div class="price-grid">
+    <div class="price-item"><label>Сегмент желоба</label><input type="number" step="1" data-field="gutter.priceGutterSeg" data-type="number" value="${g.priceGutterSeg}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Соединитель желоба</label><input type="number" step="1" data-field="gutter.priceConnector" data-type="number" value="${g.priceConnector}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Кронштейн желоба</label><input type="number" step="1" data-field="gutter.priceBracket" data-type="number" value="${g.priceBracket}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Угол</label><input type="number" step="1" data-field="gutter.priceCorner" data-type="number" value="${g.priceCorner}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Заглушка</label><input type="number" step="1" data-field="gutter.priceEndCap" data-type="number" value="${g.priceEndCap}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Воронка</label><input type="number" step="1" data-field="gutter.priceFunnel" data-type="number" value="${g.priceFunnel}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Сегмент трубы</label><input type="number" step="1" data-field="gutter.pricePipeSeg" data-type="number" value="${g.pricePipeSeg}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Хомут трубы</label><input type="number" step="1" data-field="gutter.priceClamp" data-type="number" value="${g.priceClamp}"><span class="unit">₽</span></div>
+    <div class="price-item"><label>Колено/отвод</label><input type="number" step="1" data-field="gutter.priceElbow" data-type="number" value="${g.priceElbow}"><span class="unit">₽</span></div>
+  </div>
+
+  <div class="results">
+    ${renderWarnings(warnGutter(g,r))}
+    <div class="res-grid">
+      ${dimCard('Сегментов желоба', fmt(r.gutterSegments,0), 'шт')}
+      ${dimCard('Соединителей желоба', fmt(r.connectors,0), 'шт')}
+      ${dimCard('Кронштейнов желоба', fmt(r.brackets,0), 'шт')}
+      ${dimCard('Углов', fmt(r.corners,0), 'шт')}
+      ${dimCard('Заглушек', fmt(r.endCaps,0), 'шт')}
+      ${dimCard('Воронок', fmt(r.funnels,0), 'шт')}
+      ${dimCard('Общая длина труб', fmt(r.totalPipeLength), 'м')}
+      ${dimCard('Сегментов трубы', fmt(r.pipeSegments,0), 'шт')}
+      ${dimCard('Хомутов трубы', fmt(r.clampsTotal,0), 'шт')}
+      ${dimCard('Колен/отводов', fmt(r.elbows,0), 'шт')}
+    </div>
+    <div class="cost-total"><span class="l">Стоимость материалов раздела</span><span class="v">${fmtRub(r.totalCost)}</span></div>
+  </div>`;
+}
+
+function qtyStepper(field,value,min){
+  min = min==null ? 0 : min;
+  return `<div class="qty-stepper">
+    <button type="button" class="step-btn" data-action="qty-dec" data-field="${field}" data-min="${min}">−</button>
+    <span class="step-val" data-field="${field}">${value}</span>
+    <button type="button" class="step-btn" data-action="qty-inc" data-field="${field}">+</button>
+  </div>`;
+}
+function switchHtml(on,action,dataAttrs,disabled){
+  return `<button type="button" class="switch ${on?'on':''} ${disabled?'disabled':''}" data-action="${disabled?'noop':action}" ${dataAttrs||''} role="switch" aria-checked="${on?'true':'false'}" aria-disabled="${disabled?'true':'false'}"><span class="switch-knob"></span></button>`;
+}
+function metaLine(sku,shop){
+  const parts = [shop||'', sku?'арт. '+sku:''].filter(Boolean);
+  return parts.length ? `<span class="meta">${parts.join(' — ')}</span>` : '';
+}
+function renderSummary(){
+  const rp = computePlaster(state.plaster);
+  const rs = computeSoffit(state.soffit);
+  const rg = computeGutter(state.gutter);
+  const grand = rp.totalCost+rs.totalCost+rg.totalCost;
+  return `
+  <h3 class="section-title">Данные для отчёта</h3>
+  <div class="field-row"><label>Объект / адрес</label><input type="text" style="width:280px" data-field="objectAddress" value="${state.objectAddress||''}"></div>
+  <div class="field-row" style="align-items:flex-start"><label>Заметки к проекту</label><textarea data-field="notes" style="min-height:60px">${state.notes||''}</textarea></div>
+
+  <h3 class="section-title">Сводная таблица</h3>
+  <table class="summary">
+    <tr><th>Позиция</th><th style="text-align:right">Кол-во</th><th style="text-align:right">Сумма</th></tr>
+    <tr class="section"><td colspan="3">Штукатурка</td></tr>
+    ${rp.zones.length>1 ? rp.zones.map((z,i)=>{
+      const zs = state.plaster.zones[i];
+      const mixLabel = zs.customMixName ? zs.customMixName : (MIXES[zs.mixType]?MIXES[zs.mixType].label:'смесь');
+      return `
+    <tr><td>${z.name||'Зона'}${z.color?' ('+z.color+')':''} — площадь, нетто</td><td class="num">${fmt(z.netArea)} м²</td><td></td></tr>
+    <tr><td>${z.name||'Зона'} — ${mixLabel}${metaLine(zs.mixSku,zs.mixShop)}</td><td class="num">${fmt(z.kg,0)} кг</td><td></td></tr>
+    <tr><td>${z.name||'Зона'} — тара: ${zs.mixContainerType||'мешок'}</td><td class="num">${fmtPack(z.bags)} шт</td><td class="num">${fmtRub(z.bagsCost)}</td></tr>
+    ${z.primerL>0 ? `<tr><td>${z.name||'Зона'} — грунтовка${zs.primerProductName?' ('+zs.primerProductName+')':''}, тара: ${zs.primerContainerType||'ведро'}${metaLine(zs.primerSku,zs.primerShop)}</td><td class="num">${fmtPack(z.primerPackages)} шт</td><td class="num">${fmtRub(z.primerCost)}</td></tr>` : ''}
+    `;}).join('') : (()=>{
+      const zs = state.plaster.zones[0];
+      const mixLabel = zs.customMixName ? zs.customMixName : (MIXES[zs.mixType]?MIXES[zs.mixType].label:'смесь');
+      return `
+    <tr><td>Площадь стен, нетто</td><td class="num">${fmt(rp.netArea)} м²</td><td></td></tr>
+    <tr><td>${mixLabel}${metaLine(zs.mixSku,zs.mixShop)}</td><td class="num">${fmt(rp.kg,0)} кг</td><td></td></tr>
+    <tr><td>Тара: ${zs.mixContainerType||'мешок'}</td><td class="num">${fmtPack(rp.bags)} шт</td><td class="num">${fmtRub(rp.bagsCost)}</td></tr>
+    ${rp.primerL>0 ? `<tr><td>Грунтовка${zs.primerProductName?' ('+zs.primerProductName+')':''}, тара: ${zs.primerContainerType||'ведро'}${metaLine(zs.primerSku,zs.primerShop)}</td><td class="num">${fmtPack(rp.primerPackages)} шт</td><td class="num">${fmtRub(rp.primerCost)}</td></tr>` : ''}`;
+    })()}
+    <tr class="subtotal"><td colspan="2">Итого по разделу</td><td class="num">${fmtRub(rp.totalCost)}</td></tr>
+
+    <tr class="section"><td colspan="3">Софиты</td></tr>
+    <tr><td>Площадь подшивки</td><td class="num">${fmt(rs.area)} м²</td><td></td></tr>
+    <tr><td>Панели, всего</td><td class="num">${fmt(rs.panelsTotal,0)} шт</td><td class="num">${fmtRub(rs.panelsCost)}</td></tr>
+    <tr><td>— перфорированные</td><td class="num">${fmt(rs.perfPanels,0)} шт</td><td></td></tr>
+    <tr><td>— сплошные</td><td class="num">${fmt(rs.solidPanels,0)} шт</td><td></td></tr>
+    <tr><td>J-профиль, реек</td><td class="num">${fmt(rs.jBars,0)} шт</td><td class="num">${fmtRub(rs.jBarsCost)}</td></tr>
+    <tr><td>Крепёж</td><td class="num">${fmt(rs.screws,0)} шт</td><td class="num">${fmtRub(rs.screwsCost)}</td></tr>
+    <tr class="subtotal"><td colspan="2">Итого по разделу</td><td class="num">${fmtRub(rs.totalCost)}</td></tr>
+
+    <tr class="section"><td colspan="3">Водосток</td></tr>
+    <tr><td>Желоб, сегментов</td><td class="num">${fmt(rg.gutterSegments,0)} шт</td><td></td></tr>
+    <tr><td>Соединителей желоба</td><td class="num">${fmt(rg.connectors,0)} шт</td><td></td></tr>
+    <tr><td>Кронштейнов желоба</td><td class="num">${fmt(rg.brackets,0)} шт</td><td></td></tr>
+    <tr><td>Углов</td><td class="num">${fmt(rg.corners,0)} шт</td><td></td></tr>
+    <tr><td>Заглушек</td><td class="num">${fmt(rg.endCaps,0)} шт</td><td></td></tr>
+    <tr><td>Воронок</td><td class="num">${fmt(rg.funnels,0)} шт</td><td></td></tr>
+    <tr><td>Труба, сегментов</td><td class="num">${fmt(rg.pipeSegments,0)} шт</td><td></td></tr>
+    <tr><td>Хомутов трубы</td><td class="num">${fmt(rg.clampsTotal,0)} шт</td><td></td></tr>
+    <tr><td>Колен/отводов</td><td class="num">${fmt(rg.elbows,0)} шт</td><td></td></tr>
+    <tr class="subtotal"><td colspan="2">Итого по разделу</td><td class="num">${fmtRub(rg.totalCost)}</td></tr>
+
+    <tr class="grand"><td colspan="2">Итого по объекту</td><td class="num">${fmtRub(grand)}</td></tr>
+  </table>
+
+  <div class="export-row">
+    <button class="btn-solid" data-action="export-pdf">⬇ Скачать PDF</button>
+    <button class="btn-ghost" data-action="export-xlsx">⬇ Скачать Excel</button>
+    <button class="btn-ghost" data-action="print-report">🖶 Печать отчёта</button>
+  </div>
+  <div class="notice">Цены и нормы — то, что ты вписал сам или получил из импорта. Перед закупкой сверь их у поставщика.</div>`;
+}
+
+function catalogFieldInput(key,label,unit,step){
+  const isLen = unit==='м';
+  return `<div class="field-row"><label>${label}</label>
+    <input type="number" step="${isLen?lenStep():step}" ${isLen?'data-unit="length"':''} data-field="catalogForm.${key}" data-type="number" value="${isLen?lenDisp(state.catalogForm[key]):state.catalogForm[key]}">
+    <span class="unit">${isLen?unitLabel():unit}</span></div>`;
+}
+function renderCatalogForm(){
+  const f = state.catalogForm;
+  const cat = CATALOG_CATEGORIES[f.category];
+  const fields = SUBTYPE_FIELDS[f.subtype] || [];
+  const fieldMarkup = {
+    lengthM: catalogFieldInput('lengthM','Длина','м','0.01'),
+    widthM: catalogFieldInput('widthM','Ширина','м','0.001'),
+    weightKg: catalogFieldInput('weightKg','Вес (мешка/упаковки)','кг','0.1'),
+    norm: catalogFieldInput('norm', NORM_LABEL[f.subtype]||'Норма расхода','ед./ед.','0.01'),
+    price: catalogFieldInput('price','Цена','₽','1')
+  };
+  return `
+  <h3 class="section-title" id="catalog-form-title">${f.editingId ? 'Редактирование позиции' : 'Добавить товар в каталог'}</h3>
+  <div class="import-box">
+    <h4 class="sub-title">Импорт характеристик из текста (копипаст со страницы товара)</h4>
+    <textarea data-field="catalogForm.importText" placeholder="напр.: «Мешок 30 кг. Расход 0.9 кг/м² на 1мм слоя. Цена 620 ₽» или «Длина 3.66 м, ширина 250 мм, цена 540 ₽»">${f.importText||''}</textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
+      <button class="btn" data-action="apply-catalog-import">Распознать и заполнить форму</button>
+      <span class="import-result">${importMessages['catalogForm']||''}</span>
+    </div>
+  </div>
+
+  <div class="field-row">
+    <label>Категория применения</label>
+    <select data-field="catalogForm.category">
+      ${Object.entries(CATALOG_CATEGORIES).map(([k,v])=>`<option value="${k}" ${f.category===k?'selected':''}>${v.label}</option>`).join('')}
+    </select>
+  </div>
+  <div class="field-row">
+    <label>Тип позиции</label>
+    <select data-field="catalogForm.subtype">
+      ${Object.entries(cat.subtypes).map(([k,v])=>`<option value="${k}" ${f.subtype===k?'selected':''}>${v}</option>`).join('')}
+    </select>
+  </div>
+  ${(f.category==='soffit'||f.category==='gutter') ? `
+  <div class="field-row">
+    <label>Система материала</label>
+    <select data-field="catalogForm.materialSystem">
+      ${Object.entries(MATERIAL_SYSTEMS).map(([k,v])=>`<option value="${k}" ${f.materialSystem===k?'selected':''}>${v}</option>`).join('')}
+    </select>
+    <span class="hint">Товары ПВХ и металла будут показываться отдельно и не смешиваться в подборе.</span>
+  </div>` : ''}
+  <div class="field-row">
+    <label>Название / бренд</label>
+    <input type="text" style="width:280px" data-field="catalogForm.name" value="${f.name||''}" placeholder="напр. Knauf Ротбанд 30кг">
+  </div>
+  <div class="field-row">
+    <label>Страна производителя <span class="hint" style="flex-basis:auto;margin-top:0;">(необязательно)</span></label>
+    <input type="text" style="width:200px" data-field="catalogForm.country" value="${f.country||''}" placeholder="напр. Россия">
+  </div>
+  <div class="field-row">
+    <label>Вид тары</label>
+    <select data-field="catalogForm.containerType">
+      ${CONTAINER_TYPES.map(u=>`<option value="${u}" ${f.containerType===u?'selected':''}>${u}</option>`).join('')}
+    </select>
+    <span class="hint">чтобы в отчёте считалось «вёдер», а не «мешков», если товар фасован в вёдра</span>
+  </div>
+  <div class="field-row">
+    <label>Кол-во / объём в упаковке</label>
+    <input type="number" step="0.01" data-field="catalogForm.packageQty" data-type="number" value="${f.packageQty}">
+    <select data-field="catalogForm.packageUnit">
+      ${['кг','л','шт','м','м²'].map(u=>`<option value="${u}" ${f.packageUnit===u?'selected':''}>${u}</option>`).join('')}
+    </select>
+    <span class="hint">напр. 1 ведро = 20 кг или 25 л — фасовка бывает разной у одного и того же типа товара</span>
+  </div>
+  <div class="field-row">
+    <label>Артикул <span class="hint" style="flex-basis:auto;margin-top:0;">(необязательно)</span></label>
+    <input type="text" style="width:200px" data-field="catalogForm.sku" value="${f.sku||''}" placeholder="напр. 4607083101234">
+  </div>
+  <div class="field-row">
+    <label>Магазин <span class="hint" style="flex-basis:auto;margin-top:0;">(необязательно)</span></label>
+    <input type="text" style="width:200px" data-field="catalogForm.shop" value="${f.shop||''}" placeholder="напр. Леруа Мерлен">
+  </div>
+  ${fields.map(k=>fieldMarkup[k]).join('')}
+
+  <div style="display:flex;gap:8px;margin-top:10px;">
+    <button class="btn-solid" data-action="save-catalog-item">${f.editingId ? 'Сохранить изменения' : 'Добавить в каталог'}</button>
+    ${f.editingId ? `<button class="btn-ghost" data-action="cancel-catalog-edit">Отменить редактирование</button>` : ''}
+  </div>`;
+}
+function catalogItemSummary(item){
+  const parts=[];
+  if(itemNeedsMaterialSystem(item)) parts.push('система: '+materialSystemLabel(item.materialSystem||'pvc'));
+  if(item.lengthM) parts.push(fmt(item.lengthM)+' м');
+  if(item.widthM) parts.push(fmt(item.widthM,3)+' м шир.');
+  if(item.weightKg) parts.push(fmt(item.weightKg,0)+' кг');
+  if(item.packageQty) parts.push('в упак.: '+fmt(item.packageQty,2)+' '+(item.packageUnit||''));
+  if(item.containerType) parts.push('тара: '+item.containerType);
+  if(item.norm) parts.push(fmt(item.norm,2)+' норма');
+  if(item.country) parts.push(item.country);
+  if(item.sku) parts.push('арт. '+item.sku);
+  if(item.shop) parts.push(item.shop);
+  return parts.join(' · ');
+}
+function priceHistoryHtml(productId){
+  const hist = priceHistoryFor(productId);
+  if(hist.length<2) return '';
+  const rows = hist.slice(0,5).map(h=>`${new Date(h.date).toLocaleDateString('ru-RU')}: ${fmtRub(h.price)}${h.shop?' ('+h.shop+')':''}`).join(' · ');
+  return `<div class="pdate" style="color:var(--text-faint);font-size:11px;">История цен: ${rows}</div>`;
+}
+function renderCatalogList(){
+  if(catalogItems.length===0) return `<div class="empty">Каталог пуст — добавь первый товар выше</div>`;
+  return Object.entries(CATALOG_CATEGORIES).map(([catKey,catVal])=>{
+    const items = catalogItemsFor(catKey);
+    if(items.length===0) return '';
+    const groups = (catKey==='soffit'||catKey==='gutter') ? Object.keys(MATERIAL_SYSTEMS) : [''];
+    return `<h4 class="sub-title">${catVal.label}</h4>${groups.map(systemKey=>{
+      const groupItems = systemKey ? items.filter(i=>(i.materialSystem||'pvc')===systemKey) : items;
+      if(groupItems.length===0) return '';
+      return `${systemKey?`<div class="notice" style="margin:6px 0 8px;">Система: <b>${materialSystemLabel(systemKey)}</b></div>`:''}<div class="proj-list">
+      ${groupItems.map(item=>{
+        const off = item.enabled===false;
+        const expanded = uiState.expandedCatalog.has(item.id);
+        return `
+      <div class="proj-row card ${expanded?'expanded':''}" style="${off?'opacity:.5;':''}" data-action="toggle-catalog-card" data-id="${item.id}">
+        <div>
+          <div class="pname">${item.name||'(без названия)'} <span class="sub">— ${catVal.subtypes[item.subtype]||item.subtype}${itemNeedsMaterialSystem(item)?' · '+materialSystemLabel(item.materialSystem||'pvc'):''}</span>${off?' <span class="sub">(отключено)</span>':''}</div>
+          <div class="card-details">
+            <div class="pdate">${catalogItemSummary(item)}${item.price?' · '+fmtRub(item.price):''}</div>
+            ${priceHistoryHtml(item.id)}
+          </div>
+        </div>
+        <div class="actions">
+          ${switchHtml(!off,'toggle-catalog-item',`data-id="${item.id}"`)}
+          <button class="btn-ghost" data-action="apply-catalog-item" data-id="${item.id}">Применить →</button>
+          <button class="btn-ghost" data-action="edit-catalog-item" data-id="${item.id}">Изменить</button>
+          <button class="btn-ghost btn-danger" data-action="delete-catalog-item" data-id="${item.id}">Удалить</button>
+        </div>
+      </div>`;}).join('')}
+    </div>`;
+    }).join('')}`;
+  }).join('');
+}
+function renderMixPresets(){
+  const row = ([k,v])=>{
+    const off = state.settings.disabledPresets.includes(k);
+    return `<div class="proj-row" style="${off?'opacity:.5;':''}">
+        <div class="pname">${v.label}${off?' <span style="color:var(--text-faint);font-family:var(--mono);font-size:10.5px;font-weight:400;">(отключено)</span>':''}</div>
+        <div class="actions">${switchHtml(!off,'toggle-preset',`data-key="${k}"`)}</div>
+      </div>`;
+  };
+  const entries = Object.entries(MIXES).filter(([k])=>k!=='custom');
+  const enabled = entries.filter(([k])=>!state.settings.disabledPresets.includes(k));
+  const disabled = entries.filter(([k])=>state.settings.disabledPresets.includes(k));
+  return `
+  <h3 class="section-title">Пресеты смесей</h3>
+  <div class="proj-list">${enabled.map(row).join('') || `<div class="empty">Все пресеты отключены</div>`}</div>
+  ${disabled.length ? `
+  <details class="geo-auto mix-presets-collapse" style="margin-top:10px;" ${uiState.mixPresetsOpen?'open':''}>
+    <summary>Отключённые пресеты (${disabled.length})</summary>
+    <div class="body"><div class="proj-list">${disabled.map(row).join('')}</div></div>
+  </details>` : ''}
+  <div class="notice">Отключённые пресеты пропадают из выпадающего списка типа смеси на вкладке «Штукатурка» (кроме уже выбранного).</div>`;
+}
+function renderCatalog(){
+  return `
+  ${renderCatalogForm()}
+  <h3 class="section-title">Товары в каталоге</h3>
+  ${renderCatalogList()}
+  <div class="notice">Каталог общий для всех проектов и сохраняется приватно между сессиями. Кнопка «Применить →» подставляет характеристики и цену в соответствующий расчёт (штукатурка / софиты / водосток) и переключает на нужную вкладку.</div>
+  ${renderMixPresets()}`;
+}
+
+function renderProjects(){
+  return `
+  <h3 class="section-title">Сохранить текущий расчёт</h3>
+  <div class="save-row">
+    <input type="text" placeholder="название проекта / объекта" data-field="projectName" value="${state.projectName||''}">
+    <button class="btn-solid" data-action="save-project">Сохранить проект</button>
+  </div>
+
+  <h3 class="section-title">Сохранённые проекты</h3>
+  <div class="proj-list">
+    ${savedProjects.length===0 ? `<div class="empty">Сохранённых проектов пока нет</div>` :
+      savedProjects.map(name=>`
+      <div class="proj-row">
+        <span class="pname">${name}</span>
+        <div class="actions">
+          <button class="btn-ghost" data-action="load-project" data-name="${name}">Загрузить</button>
+          <button class="btn-ghost btn-danger" data-action="delete-project" data-name="${name}">Удалить</button>
+        </div>
+      </div>`).join('')
+    }
+  </div>
+  <div class="notice">Проекты сохраняются приватно в этом браузере/аккаунте — другим пользователям не видны.</div>
+
+  <h3 class="section-title">Перенос БД на другой компьютер</h3>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn-solid" data-action="export-db">⬇ Экспортировать всю БД (каталог, история цен, проекты, настройки)</button>
+    <button class="btn-ghost" data-action="trigger-import-db">⬆ Импортировать БД из файла</button>
+    <input type="file" id="import-db-file" accept="application/json" style="display:none">
+  </div>
+  <div class="notice">Экспорт создаёт один .json файл со всеми данными приложения. На другом ПК открой stroycalc.html и импортируй этот файл — данные объединятся с уже имеющимися (совпадения по id/названию обновятся, остальное не удаляется).</div>`;
+}
+
+function renderSettings(){
+  return `
+  <h3 class="section-title">Единицы измерения длины</h3>
+  <div class="field-row">
+    <label>Ввод и отображение размеров (длина, высота, периметр, свесы и т.п.)</label>
+    <select data-field="settings.unit">
+      <option value="m" ${state.settings.unit==='m'?'selected':''}>Метры (м)</option>
+      <option value="mm" ${state.settings.unit==='mm'?'selected':''}>Миллиметры (мм)</option>
+    </select>
+  </div>
+  <div class="notice">Толщина слоя штукатурки всегда в мм. Все значения хранятся в метрах внутри — переключение единиц влияет только на ввод/отображение.</div>
+
+  <h3 class="section-title">Округление закупки</h3>
+  <div class="field-row">
+    <label>Смесь и грунтовка считаются по фасовке (мешок/канистра и т.п.). Округлять итог до целой упаковки в большую сторону?</label>
+    ${switchHtml(state.settings.roundPackages,'toggle-round-packages')}
+    <span class="unit">${state.settings.roundPackages?'напр. нужно 26.2л при таре 10л → купить 30л':'показывать точный расход без округления'}</span>
+  </div>
+
+`;
+}
+const { h, render: preactRender } = window.preact;
+const appRoot = document.getElementById('app');
+
+function AppShell({body}){
+  return h('div', {
+    dangerouslySetInnerHTML: {
+      __html: `
+        ${renderHead()}
+        ${renderTabs()}
+        <div class="panel">${body}</div>
+      `
+    }
+  });
+}
+
+function render(){
+  const geoAuto = document.querySelector('.geo-auto');
+  if(geoAuto) uiState.geoAutoOpen = geoAuto.open;
+  const mixPresetsCollapse = document.querySelector('.mix-presets-collapse');
+  if(mixPresetsCollapse) uiState.mixPresetsOpen = mixPresetsCollapse.open;
+  const body = {
+    building: renderBuilding,
+    plaster: renderPlaster,
+    soffit: renderSoffit,
+    gutter: renderGutter,
+    catalog: renderCatalog,
+    summary: renderSummary,
+    projects: renderProjects,
+    settings: renderSettings
+  }[state.activeTab]();
+
+  preactRender(h(AppShell, {body}), appRoot);
+  updateTabsPill();
+}
+
+let titleScrambleDone = false;
+function scrambleRevealTitle(){
+  if(titleScrambleDone) return;
+  titleScrambleDone = true;
+  const chars = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЬЫЪЭЮЯQWERTYUIOPASDFGHJKLZXCVBNM0123456789#%&*';
+  const target = 'StroyKa';
+  const totalFrames = 26;
+  const revealEvery = totalFrames/target.length;
+  let frame = 0;
+  (function tick(){
+    const el = document.getElementById('appTitle');
+    if(!el) return;
+    frame++;
+    const revealed = Math.min(target.length, Math.floor(frame/revealEvery));
+    let out = '';
+    for(let i=0;i<target.length;i++){
+      out += i<revealed ? target[i] : chars[Math.floor(Math.random()*chars.length)];
+    }
+    el.textContent = out;
+    if(revealed<target.length) requestAnimationFrame(tick);
+    else el.textContent = target;
+  })();
+}
+
+let tabsPillState = null;
+function updateTabsPill(){
+  const wrap = appRoot.querySelector('.tabs-main');
+  const pill = appRoot.querySelector('.tabs-main-pill');
+  const active = appRoot.querySelector('.tab-main.active');
+  if(!wrap || !pill || !active) return;
+  const left = active.offsetLeft, width = active.offsetWidth;
+  if(tabsPillState){
+    pill.style.transition = 'none';
+    pill.style.left = tabsPillState.left+'px';
+    pill.style.width = tabsPillState.width+'px';
+    pill.offsetHeight;
+  }
+  pill.style.transition = '';
+  requestAnimationFrame(()=>{
+    pill.style.left = left+'px';
+    pill.style.width = width+'px';
+  });
+  tabsPillState = {left,width};
+}
+
+/* ---------- report for PDF / print ---------- */
+function buildReportHTML(){
+  const rp = computePlaster(state.plaster);
+  const rs = computeSoffit(state.soffit);
+  const rg = computeGutter(state.gutter);
+  const grand = rp.totalCost+rs.totalCost+rg.totalCost;
+  const today = new Date().toLocaleDateString('ru-RU');
+  const row = (label,qty,sum)=>`<tr><td style="padding:5px 8px;border-bottom:1px solid #eee;word-break:break-word;">${label}</td><td style="padding:5px 8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">${qty}</td><td style="padding:5px 8px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap;">${sum!=null?fmtRub(sum):''}</td></tr>`;
+  const sectionHead = (t)=>`<tr><td colspan="3" style="padding:14px 8px 4px;font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.5px;color:#333;border-bottom:2px solid #333;">${t}</td></tr>`;
+  const subtotal = (v)=>`<tr><td colspan="2" style="padding:6px 8px;font-weight:600;">Итого по разделу</td><td style="padding:6px 8px;text-align:right;font-weight:600;">${fmtRub(v)}</td></tr>`;
+
+  return `
+    <div style="border-bottom:3px solid #e8622c;padding-bottom:14px;margin-bottom:20px;">
+      <div style="font-size:20px;font-weight:800;">Расчёт материалов — кровельные работы</div>
+      <div style="font-size:12px;color:#555;margin-top:4px;">${state.objectAddress ? 'Объект: '+state.objectAddress+' · ' : ''}Дата: ${today}${state.projectName?' · Проект: '+state.projectName:''}</div>
+    </div>
+    <table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:12.5px;">
+      <colgroup><col style="width:56%"><col style="width:20%"><col style="width:24%"></colgroup>
+      <tr><th style="text-align:left;padding:5px 8px;font-size:10.5px;text-transform:uppercase;color:#777;">Позиция</th><th style="text-align:right;padding:5px 8px;font-size:10.5px;text-transform:uppercase;color:#777;">Кол-во</th><th style="text-align:right;padding:5px 8px;font-size:10.5px;text-transform:uppercase;color:#777;">Сумма</th></tr>
+      ${sectionHead('Штукатурка')}
+      ${rp.zones.length>1 ? rp.zones.map((z,i)=>{
+        const zs = state.plaster.zones[i];
+        const mixLabel = zs.customMixName ? zs.customMixName : (MIXES[zs.mixType]?MIXES[zs.mixType].label:'смесь');
+        const mixMeta = [zs.mixSku?'арт. '+zs.mixSku:'', zs.mixShop||''].filter(Boolean).join(', ');
+        const primerMeta = [zs.primerSku?'арт. '+zs.primerSku:'', zs.primerShop||''].filter(Boolean).join(', ');
+        return `
+        ${row((z.name||'Зона')+(z.color?' — '+z.color:'')+': площадь, нетто', fmt(z.netArea)+' м²')}
+        ${row((z.name||'Зона')+': '+mixLabel+(mixMeta?' ('+mixMeta+')':''), fmt(z.kg,0)+' кг')}
+        ${row((z.name||'Зона')+': тара ('+(zs.mixContainerType||'мешок')+')', fmtPack(z.bags)+' шт', z.bagsCost)}
+        ${z.primerL>0 ? row((z.name||'Зона')+': грунтовка'+(zs.primerProductName?' '+zs.primerProductName:'')+(primerMeta?' ('+primerMeta+')':'')+', тара ('+(zs.primerContainerType||'ведро')+')', fmtPack(z.primerPackages)+' шт', z.primerCost) : ''}
+      `;}).join('') : (()=>{
+        const zs = state.plaster.zones[0];
+        const mixLabel = zs.customMixName ? zs.customMixName : (MIXES[zs.mixType]?MIXES[zs.mixType].label:'смесь');
+        const mixMeta = [zs.mixSku?'арт. '+zs.mixSku:'', zs.mixShop||''].filter(Boolean).join(', ');
+        const primerMeta = [zs.primerSku?'арт. '+zs.primerSku:'', zs.primerShop||''].filter(Boolean).join(', ');
+        return `
+        ${row('Площадь стен, нетто', fmt(rp.netArea)+' м²')}
+        ${row(mixLabel+(mixMeta?' ('+mixMeta+')':''), fmt(rp.kg,0)+' кг')}
+        ${row('Тара ('+(zs.mixContainerType||'мешок')+')', fmtPack(rp.bags)+' шт', rp.bagsCost)}
+        ${rp.primerL>0 ? row('Грунтовка'+(zs.primerProductName?' '+zs.primerProductName:'')+(primerMeta?' ('+primerMeta+')':'')+', тара ('+(zs.primerContainerType||'ведро')+')', fmtPack(rp.primerPackages)+' шт', rp.primerCost) : ''}
+      `;})()}
+      ${subtotal(rp.totalCost)}
+      ${sectionHead('Софиты')}
+      ${row('Площадь подшивки', fmt(rs.area)+' м²')}
+      ${row('Панели, всего', fmt(rs.panelsTotal,0)+' шт', rs.panelsCost)}
+      ${row('— перфорированные', fmt(rs.perfPanels,0)+' шт')}
+      ${row('— сплошные', fmt(rs.solidPanels,0)+' шт')}
+      ${row('J-профиль, реек', fmt(rs.jBars,0)+' шт', rs.jBarsCost)}
+      ${row('Крепёж', fmt(rs.screws,0)+' шт', rs.screwsCost)}
+      ${subtotal(rs.totalCost)}
+      ${sectionHead('Водосток')}
+      ${row('Желоб, сегментов', fmt(rg.gutterSegments,0)+' шт')}
+      ${row('Соединителей желоба', fmt(rg.connectors,0)+' шт')}
+      ${row('Кронштейнов желоба', fmt(rg.brackets,0)+' шт')}
+      ${row('Углов', fmt(rg.corners,0)+' шт')}
+      ${row('Заглушек', fmt(rg.endCaps,0)+' шт')}
+      ${row('Воронок', fmt(rg.funnels,0)+' шт')}
+      ${row('Труба, сегментов', fmt(rg.pipeSegments,0)+' шт')}
+      ${row('Хомутов трубы', fmt(rg.clampsTotal,0)+' шт')}
+      ${row('Колен/отводов', fmt(rg.elbows,0)+' шт')}
+      ${subtotal(rg.totalCost)}
+      <tr><td colspan="2" style="padding:14px 8px 4px;font-size:15px;font-weight:800;color:#e8622c;">Итого по объекту</td><td style="padding:14px 8px 4px;font-size:15px;font-weight:800;color:#e8622c;text-align:right;">${fmtRub(grand)}</td></tr>
+    </table>
+    ${state.notes ? `<div style="margin-top:20px;padding-top:12px;border-top:1px solid #ddd;"><div style="font-weight:700;font-size:12px;margin-bottom:6px;">Заметки</div><div style="font-size:12px;white-space:pre-wrap;">${state.notes}</div></div>` : ''}
+    <div style="margin-top:20px;padding-top:12px;border-top:1px solid #ddd;font-size:10.5px;color:#888;">Нормы расхода и размеры материалов ориентировочные — сверяйте по факту у производителя/поставщика. Актуальность цен проверяйте перед закупкой.</div>
+  `;
+}
+function mountReport(){
+  let el = document.getElementById('print-report');
+  if(!el){ el = document.createElement('div'); el.id='print-report'; document.body.appendChild(el); }
+  el.innerHTML = buildReportHTML();
+  return el;
+}
+
+function buildWorkbookAndDownload(){
+  const rp = computePlaster(state.plaster);
+  const rs = computeSoffit(state.soffit);
+  const rg = computeGutter(state.gutter);
+  const grand = rp.totalCost+rs.totalCost+rg.totalCost;
+
+  const summarySheet = [
+    ['Расчёт материалов — кровельные работы'],
+    ['Объект', state.objectAddress||''],
+    ['Проект', state.projectName||''],
+    ['Дата', new Date().toLocaleDateString('ru-RU')],
+    [],
+    ['Раздел','Итого, ₽'],
+    ['Штукатурка', Math.round(rp.totalCost)],
+    ['Софиты', Math.round(rs.totalCost)],
+    ['Водосток', Math.round(rg.totalCost)],
+    ['ИТОГО', Math.round(grand)]
+  ];
+  const plasterSheet = [['Позиция','Продукция','Артикул','Магазин','Количество','Ед.','Цена за ед., ₽','Сумма, ₽']];
+  state.plaster.zones.forEach((z,i)=>{
+    const zr = rp.zones[i];
+    const prefix = state.plaster.zones.length>1 ? (z.name||'Зона')+(z.color?' ('+z.color+')':'')+': ' : '';
+    const mixLabel = z.customMixName ? z.customMixName : (MIXES[z.mixType]?MIXES[z.mixType].label:'');
+    plasterSheet.push(
+      [prefix+'Площадь, нетто', '', '', '', fmt(zr.netArea), 'м²','',''],
+      [prefix+'Смесь (с запасом)', mixLabel, '', '', fmt(zr.kg,0), 'кг','',''],
+      [prefix+'Тара ('+(z.mixContainerType||'мешок')+')', mixLabel, z.mixSku||'', z.mixShop||'', fmtPack(zr.bags), 'шт', num(z.mixPricePerBag), Math.round(zr.bagsCost)]
+    );
+    if(zr.primerL>0) plasterSheet.push(
+      [prefix+'Грунтовка, тара ('+(z.primerContainerType||'ведро')+')', z.primerProductName||'', z.primerSku||'', z.primerShop||'', fmtPack(zr.primerPackages), 'шт', num(z.primerPricePerPackage), Math.round(zr.primerCost)]
+    );
+  });
+  plasterSheet.push(['Итого','','','','','','', Math.round(rp.totalCost)]);
+  const soffitSheet = [
+    ['Позиция','Количество','Ед.','Цена за ед., ₽','Сумма, ₽'],
+    ['Площадь подшивки', fmt(rs.area), 'м²','',''],
+    ['Панели, всего', rs.panelsTotal, 'шт', num(state.soffit.pricePerPanel), Math.round(rs.panelsCost)],
+    ['— перфорированные', rs.perfPanels, 'шт','',''],
+    ['— сплошные', rs.solidPanels, 'шт','',''],
+    ['J-профиль, реек', rs.jBars, 'шт', num(state.soffit.priceJBar), Math.round(rs.jBarsCost)],
+    ['Крепёж', rs.screws, 'шт', num(state.soffit.priceScrew), Math.round(rs.screwsCost)],
+    ['Итого','','','', Math.round(rs.totalCost)]
+  ];
+  const gutterSheet = [
+    ['Позиция','Количество','Ед.','Цена за ед., ₽','Сумма, ₽'],
+    ['Желоб, сегментов', rg.gutterSegments, 'шт', num(state.gutter.priceGutterSeg), Math.round(rg.gutterSegments*num(state.gutter.priceGutterSeg))],
+    ['Соединителей желоба', rg.connectors, 'шт', num(state.gutter.priceConnector), Math.round(rg.connectors*num(state.gutter.priceConnector))],
+    ['Кронштейнов желоба', rg.brackets, 'шт', num(state.gutter.priceBracket), Math.round(rg.brackets*num(state.gutter.priceBracket))],
+    ['Углов', rg.corners, 'шт', num(state.gutter.priceCorner), Math.round(rg.corners*num(state.gutter.priceCorner))],
+    ['Заглушек', rg.endCaps, 'шт', num(state.gutter.priceEndCap), Math.round(rg.endCaps*num(state.gutter.priceEndCap))],
+    ['Воронок', rg.funnels, 'шт', num(state.gutter.priceFunnel), Math.round(rg.funnels*num(state.gutter.priceFunnel))],
+    ['Труба, сегментов', rg.pipeSegments, 'шт', num(state.gutter.pricePipeSeg), Math.round(rg.pipeSegments*num(state.gutter.pricePipeSeg))],
+    ['Хомутов трубы', rg.clampsTotal, 'шт', num(state.gutter.priceClamp), Math.round(rg.clampsTotal*num(state.gutter.priceClamp))],
+    ['Колен/отводов', rg.elbows, 'шт', num(state.gutter.priceElbow), Math.round(rg.elbows*num(state.gutter.priceElbow))],
+    ['Итого','','','', Math.round(rg.totalCost)]
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summarySheet), 'Сводка');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(plasterSheet), 'Штукатурка');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(soffitSheet), 'Софиты');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(gutterSheet), 'Водосток');
+  XLSX.writeFile(wb, (state.projectName||'raschet')+'.xlsx');
+}
+
+/* ---------- events ---------- */
+document.getElementById('app').addEventListener('input', e=>{
+  const t = e.target;
+  const field = t.dataset.field;
+  if(!field) return;
+  let value = t.dataset.type==='number' ? num(t.value) : t.value;
+  if(t.dataset.unit==='length' && isMM()) value = value/1000;
+  setDeep(state, field, value);
+  saveDraft();
+  if(field==='shared.projectHeight'){ render(); }
+  else if(field.startsWith('shared.parts.')){
+    updateRoofPartLine(field);
+    updateAutoPerimeterLine();
+  }
+  else if(field.startsWith('shared.')){ updateAutoPerimeterLine(); }
+  else { updateResultsOnly(); }
+});
+document.getElementById('app').addEventListener('change', e=>{
+  const t = e.target;
+  if(t.tagName==='SELECT' && t.dataset.field){
+    setDeep(state, t.dataset.field, t.value);
+    if(t.dataset.field==='catalogForm.category'){
+      state.catalogForm.subtype = Object.keys(CATALOG_CATEGORIES[state.catalogForm.category].subtypes)[0];
+      if(state.catalogForm.category==='soffit') state.catalogForm.materialSystem = state.soffit.materialSystem || 'pvc';
+      else if(state.catalogForm.category==='gutter') state.catalogForm.materialSystem = state.gutter.materialSystem || 'pvc';
+    }
+    if(t.dataset.field && t.dataset.field.startsWith('shared.parts.') && t.dataset.field.endsWith('.type')){
+      const i = +t.dataset.field.split('.')[2];
+      const p = state.shared.parts[i];
+      if(p && (!p.name || Object.values(ROOF_PART_TYPES).includes(p.name))) p.name = ROOF_PART_TYPES[p.type] || 'Часть проекта';
+    }
+    saveDraft();
+    render();
+  }
+});
+
+document.getElementById('app').addEventListener('click', async e=>{
+  const btn = e.target.closest('[data-action]');
+  if(!btn) return;
+  const action = btn.dataset.action;
+
+  if(action==='set-tab'){ state.activeTab = btn.dataset.tab; render(); }
+  else if(action==='toggle-catalog-card'){
+    const id = btn.dataset.id;
+    if(uiState.expandedCatalog.has(id)) uiState.expandedCatalog.delete(id); else uiState.expandedCatalog.add(id);
+    render();
+  }
+  else if(action==='qty-inc' || action==='qty-dec'){
+    const field = btn.dataset.field;
+    const min = btn.dataset.min!=null ? num(btn.dataset.min) : 0;
+    const cur = num(getDeep(state, field)) || 0;
+    const next = action==='qty-inc' ? cur+1 : Math.max(min, cur-1);
+    setDeep(state, field, next);
+    saveDraft(); render();
+    requestAnimationFrame(()=>{
+      document.querySelectorAll(`.step-val[data-field="${field}"]`).forEach(el=>el.classList.add('bump'));
+    });
+    setTimeout(()=>{
+      document.querySelectorAll(`.step-val[data-field="${field}"]`).forEach(el=>el.classList.remove('bump'));
+    }, 400);
+  }
+  else if(action==='add-building-wall'){ state.building.walls.push({id:uid(),name:'',shape:'rect',length:0,height:projectHeight()}); saveDraft(); render(); }
+  else if(action==='add-building-gable'){ state.building.walls.push({id:uid(),name:'',shape:'triangle',length:0,height:0}); saveDraft(); render(); }
+  else if(action==='remove-building-wall'){
+    const w = state.building.walls[+btn.dataset.index];
+    if(w){
+      state.building.walls.splice(+btn.dataset.index,1);
+      state.plaster.zones.forEach(z=>{ z.wallIds = (z.wallIds||[]).filter(id=>id!==w.id); });
+      state.building.openings.forEach(o=>{ if(o.wallId===w.id) o.wallId=''; });
+    }
+    saveDraft(); render();
+  }
+  else if(action==='add-building-opening'){ state.building.openings.push({id:uid(),name:'',wallId:btn.dataset.wallId||'',w:0,h:0,qty:1,frameTop:0,frameRight:0,frameBottom:0,frameLeft:0,frameZoneId:''}); saveDraft(); render(); }
+  else if(action==='remove-building-opening'){
+    const o = state.building.openings[+btn.dataset.index];
+    if(o){
+      state.building.openings.splice(+btn.dataset.index,1);
+      state.plaster.zones.forEach(z=>{ z.openingIds = (z.openingIds||[]).filter(id=>id!==o.id); });
+    }
+    saveDraft(); render();
+  }
+  else if(action==='add-extra-object'){
+    state.building.extras = state.building.extras||[];
+    state.building.extras.push(defaultExtraObject());
+    saveDraft(); render();
+  }
+  else if(action==='remove-extra-object'){
+    const o = state.building.extras[+btn.dataset.index];
+    if(o){
+      state.building.extras.splice(+btn.dataset.index,1);
+      state.plaster.zones.forEach(z=>{ z.extraIds = (z.extraIds||[]).filter(id=>id!==o.id); });
+    }
+    saveDraft(); render();
+  }
+  else if(action==='toggle-zone-wall'){
+    const z = activeZone(); const id = btn.dataset.id;
+    z.wallIds = z.wallIds||[];
+    const i = z.wallIds.indexOf(id);
+    if(i>-1) z.wallIds.splice(i,1); else z.wallIds.push(id);
+    saveDraft(); render();
+  }
+  else if(action==='toggle-zone-opening'){
+    const z = activeZone(); const id = btn.dataset.id;
+    z.openingIds = z.openingIds||[];
+    const i = z.openingIds.indexOf(id);
+    if(i>-1) z.openingIds.splice(i,1); else z.openingIds.push(id);
+    saveDraft(); render();
+  }
+  else if(action==='toggle-zone-extra'){
+    const z = activeZone(); const id = btn.dataset.id;
+    z.extraIds = z.extraIds||[];
+    const i = z.extraIds.indexOf(id);
+    if(i>-1) z.extraIds.splice(i,1); else z.extraIds.push(id);
+    saveDraft(); render();
+  }
+  else if(action==='add-zone'){
+    const nz = defaultPlasterZone('Зона '+(state.plaster.zones.length+1));
+    state.plaster.zones.push(nz);
+    state.plaster.activeZoneId = nz.id;
+    saveDraft(); render();
+  }
+  else if(action==='remove-zone'){
+    if(state.plaster.zones.length<=1) return;
+    if(!confirm('Удалить эту зону штукатурки вместе со всеми её стенами?')) return;
+    state.plaster.zones = state.plaster.zones.filter(z=>z.id!==btn.dataset.id);
+    state.plaster.activeZoneId = state.plaster.zones[0].id;
+    saveDraft(); render();
+  }
+  else if(action==='set-plaster-zone'){ state.plaster.activeZoneId = btn.dataset.id; render(); }
+  else if(action==='toggle-zone-enabled'){
+    const z = state.plaster.zones.find(z=>z.id===btn.dataset.id);
+    if(z){ z.enabled = z.enabled===false ? true : false; saveDraft(); render(); }
+  }
+  else if(action==='apply-auto-perimeter'){
+    state.shared.eavePerimeter = computeAutoPerimeter(state.shared);
+    saveDraft(); render();
+  }
+  else if(action==='add-roof-part'){
+    state.shared.parts = state.shared.parts||[];
+    state.shared.parts.push(defaultRoofPart(btn.dataset.type||'other'));
+    saveDraft(); render();
+  }
+  else if(action==='remove-roof-part'){
+    state.shared.parts.splice(+btn.dataset.index,1);
+    saveDraft(); render();
+  }
+  else if(action==='toggle-roof-part'){
+    const p = state.shared.parts[+btn.dataset.index];
+    if(p){ p.enabled = p.enabled===false ? true : false; saveDraft(); render(); }
+  }
+  else if(action==='push-perimeter'){
+    state.soffit.perimeter = state.shared.eavePerimeter;
+    state.gutter.perimeter = state.shared.eavePerimeter;
+    saveDraft(); render();
+  }
+  else if(action==='apply-catalog-import'){ applyImportToCatalogForm(); }
+  else if(action==='save-catalog-item'){
+    const f = state.catalogForm;
+    if(!f.name || !f.name.trim()){ alert('Введи название товара'); return; }
+    let savedId = f.editingId;
+    const materialSystem = (f.category==='soffit'||f.category==='gutter') ? (MATERIAL_SYSTEMS[f.materialSystem] ? f.materialSystem : 'pvc') : '';
+    if(f.category==='soffit') state.soffit.materialSystem = materialSystem;
+    if(f.category==='gutter') state.gutter.materialSystem = materialSystem;
+    if(f.editingId){
+      const idx = catalogItems.findIndex(i=>i.id===f.editingId);
+      if(idx>-1) catalogItems[idx] = {...catalogItems[idx], category:f.category, subtype:f.subtype, materialSystem, name:f.name, country:f.country, containerType:f.containerType, sku:f.sku, shop:f.shop, lengthM:f.lengthM, widthM:f.widthM, weightKg:f.weightKg, packageQty:f.packageQty, packageUnit:f.packageUnit, norm:f.norm, price:f.price};
+    } else {
+      savedId = uid();
+      catalogItems.push({id:savedId, category:f.category, subtype:f.subtype, materialSystem, name:f.name, country:f.country, containerType:f.containerType, sku:f.sku, shop:f.shop, lengthM:f.lengthM, widthM:f.widthM, weightKg:f.weightKg, packageQty:f.packageQty, packageUnit:f.packageUnit, norm:f.norm, price:f.price, enabled:true, createdAt:new Date().toISOString()});
+    }
+    await saveCatalog();
+    await recordPriceChange(savedId, f.price, f.shop);
+    state.catalogForm = defaultCatalogFormFor(f.category, materialSystem);
+    saveDraft(); render();
+  }
+  else if(action==='cancel-catalog-edit'){ state.catalogForm = defaultCatalogFormFor(state.catalogForm.category, state.catalogForm.materialSystem); saveDraft(); render(); }
+  else if(action==='edit-catalog-item'){
+    const item = catalogItems.find(i=>i.id===btn.dataset.id);
+    if(item) state.catalogForm = {...defaultCatalogForm(), ...item, editingId:item.id, importText:''};
+    saveDraft(); render();
+    document.getElementById('catalog-form-title')?.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+  else if(action==='delete-catalog-item'){
+    if(!confirm('Удалить товар из каталога?')) return;
+    catalogItems = catalogItems.filter(i=>i.id!==btn.dataset.id);
+    await saveCatalog();
+    render();
+  }
+  else if(action==='toggle-plaster-enabled'){
+    state.plaster.enabled = state.plaster.enabled===false ? true : false;
+    saveDraft(); render();
+  }
+  else if(action==='toggle-primer-enabled'){
+    const z = activeZone();
+    z.primerEnabled = z.primerEnabled===false ? true : false;
+    saveDraft(); render();
+  }
+  else if(action==='toggle-ignore-openings'){
+    activeZone().ignoreOpenings = !activeZone().ignoreOpenings;
+    saveDraft(); render();
+  }
+  else if(action==='toggle-round-packages'){
+    state.settings.roundPackages = !state.settings.roundPackages;
+    saveDraft(); render();
+  }
+  else if(action==='toggle-preset'){
+    const key = btn.dataset.key;
+    const i = state.settings.disabledPresets.indexOf(key);
+    if(i>-1) state.settings.disabledPresets.splice(i,1); else state.settings.disabledPresets.push(key);
+    saveDraft(); render();
+  }
+  else if(action==='toggle-catalog-item'){
+    const item = catalogItems.find(i=>i.id===btn.dataset.id);
+    if(item){ item.enabled = item.enabled===false ? true : false; await saveCatalog(); render(); }
+  }
+  else if(action==='apply-catalog-item'){
+    const item = catalogItems.find(i=>i.id===btn.dataset.id);
+    if(item) applyCatalogItem(item);
+  }
+  else if(action==='apply-catalog-quick'){
+    const sel = document.getElementById('catalog-quick-'+btn.dataset.tab);
+    if(sel){ const item = catalogItems.find(i=>i.id===sel.value); if(item) applyCatalogItem(item); }
+  }
+  else if(action==='export-pdf'){
+    const el = mountReport();
+    if(window.html2pdf){
+      window.scrollTo(0,0);
+      el.style.left='0'; el.style.top='0'; el.style.zIndex='99999';
+      const reset = ()=>{ el.style.left='-10000px'; el.style.top='0'; el.style.zIndex=''; };
+      html2pdf().set({margin:10, filename:(state.projectName||'raschet')+'.pdf', html2canvas:{scale:2, scrollX:0, scrollY:0, height:el.scrollHeight, windowHeight:el.scrollHeight}, jsPDF:{unit:'mm',format:'a4'}}).from(el).save().then(reset).catch(reset);
+    } else {
+      alert('Библиотека PDF не загрузилась (нет сети) — используй кнопку «Печать отчёта» и выбери «Сохранить как PDF» в диалоге печати браузера.');
+    }
+  }
+  else if(action==='export-xlsx'){
+    if(window.XLSX){ buildWorkbookAndDownload(); }
+    else { alert('Библиотека Excel-экспорта не загрузилась (нет сети) — попробуй чуть позже или используй PDF/печать.'); }
+  }
+  else if(action==='print-report'){ mountReport(); window.print(); }
+  else if(action==='save-project'){
+    const name = (state.projectName||'').trim();
+    if(!name){ alert('Введите название проекта'); return; }
+    try{
+      await AppStorage.set(STORAGE_PREFIX+name, JSON.stringify({...state, savedAt:new Date().toISOString()}));
+      await refreshProjectList();
+      render();
+    }catch(err){ console.error('save-project failed', err); alert('Не удалось сохранить проект: '+err.message); }
+  }
+  else if(action==='load-project'){
+    try{
+      const r = await AppStorage.get(STORAGE_PREFIX+btn.dataset.name);
+      if(r && r.value){ state = Object.assign(defaultState(), JSON.parse(r.value)); normalizeState(); state.activeTab='summary'; saveDraft(); render(); }
+    }catch(err){ console.error('load-project failed', err); alert('Не удалось загрузить проект: '+err.message); }
+  }
+  else if(action==='delete-project'){
+    if(!confirm(`Удалить проект «${btn.dataset.name}»?`)) return;
+    try{
+      await AppStorage.delete(STORAGE_PREFIX+btn.dataset.name);
+      await refreshProjectList();
+      render();
+    }catch(err){ console.error('delete-project failed', err); alert('Не удалось удалить проект: '+err.message); }
+  }
+  else if(action==='export-db'){ await exportDb(); }
+  else if(action==='trigger-import-db'){ document.getElementById('import-db-file').click(); }
+});
+
+document.getElementById('app').addEventListener('change', async e=>{
+  if(e.target.id==='import-db-file'){
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(file) await importDbFile(file);
+  }
+});
+
+function updateAutoPerimeterLine(){
+  const b = document.querySelector('.geo-auto .result-line b');
+  if(b) b.textContent = fmt(computeAutoPerimeter(state.shared))+' м';
+}
+function updateRoofPartLine(field){
+  const m = field.match(/^shared\.parts\.(\d+)\./);
+  if(!m) return;
+  const i = +m[1];
+  const p = state.shared.parts && state.shared.parts[i];
+  const el = document.getElementById('roof-part-perimeter-'+i);
+  if(p && el) el.textContent = `${p.enabled===false?'выкл. · ':''}${fmt(computeRoofContour(p))} м`;
+}
+
+function updateResultsOnly(){
+  const panel = document.querySelector('.panel');
+  if(!panel) return;
+  if(state.activeTab==='summary'){ render(); return; }
+  if(state.activeTab==='building'){
+    const b = state.building;
+    b.walls.forEach((w,i)=>{
+      const el = document.getElementById('wall-area-'+i);
+      if(el){ const tri = w.shape==='triangle'; el.textContent = `${unitLabel()}${tri?' (÷2)':(!num(w.height)?' (высота проекта)':'')} = ${fmt(wallArea(w))} м²`; }
+    });
+    b.openings.forEach((o,i)=>{
+      const el = document.getElementById('opening-area-'+i);
+      if(el) el.textContent = `шт = ${fmt(num(o.w)*num(o.h)*num(o.qty))} м²`;
+    });
+    (b.extras||[]).forEach((o,i)=>{
+      const el = document.getElementById('extra-area-'+i);
+      const meta = EXTRA_OBJECT_TYPES[o.type] || EXTRA_OBJECT_TYPES.rectangle;
+      if(el) el.textContent = `${meta.result} = ${fmt(extraObjectArea(o))} м²`;
+    });
+    const wt = document.getElementById('walls-total-area');
+    if(wt) wt.innerHTML = `Суммарная площадь стен/фронтонов: <b>${fmt(b.walls.reduce((s,w)=>s+wallArea(w),0))} м²</b>`;
+    const ot = document.getElementById('openings-total-area');
+    if(ot) ot.innerHTML = `Суммарная площадь проёмов: <b>${fmt(b.openings.reduce((s,o)=>s+num(o.w)*num(o.h)*num(o.qty),0))} м²</b>`;
+    const et = document.getElementById('extras-total-area');
+    if(et) et.innerHTML = `Суммарная площадь дополнительных объектов: <b>${fmt((b.extras||[]).reduce((s,o)=>s+extraObjectArea(o),0))} м²</b>`;
+    return;
+  }
+  if(state.activeTab==='plaster'){
+    const p = state.plaster;
+    const r = computePlaster(p);
+    const zi = p.zones.indexOf(activeZone());
+    const zr = r.zones[zi];
+    const zoneEl = document.getElementById('plaster-zone-results');
+    if(zoneEl) zoneEl.innerHTML = plasterZoneResultsHTML(zr);
+    const grandEl = document.getElementById('plaster-grand-results');
+    if(grandEl) grandEl.innerHTML = plasterGrandResultsHTML(r);
+    return;
+  }
+  const results = panel.querySelector('.results');
+  if(!results) return;
+  if(state.activeTab==='soffit'){
+    const r = computeSoffit(state.soffit);
+    results.innerHTML = `${renderWarnings(warnSoffit(state.soffit,r))}<div class="res-grid">
+      ${dimCard('Площадь подшивки', fmt(r.area), 'м²')}
+      ${dimCard('Панелей всего', fmt(r.panelsTotal,0), 'шт')}
+      ${dimCard('— перфорированных', fmt(r.perfPanels,0), 'шт')}
+      ${dimCard('— сплошных', fmt(r.solidPanels,0), 'шт')}
+      ${dimCard('J-профиль', fmt(r.jLenTotal), 'м')}
+      ${dimCard('Реек J-профиля', fmt(r.jBars,0), 'шт')}
+      ${dimCard('Крепёж', fmt(r.screws,0), 'шт')}
+    </div>
+    <div class="cost-total"><span class="l">Стоимость материалов раздела</span><span class="v">${fmtRub(r.totalCost)}</span></div>`;
+  } else if(state.activeTab==='gutter'){
+    const r = computeGutter(state.gutter);
+    results.innerHTML = `${renderWarnings(warnGutter(state.gutter,r))}<div class="res-grid">
+      ${dimCard('Сегментов желоба', fmt(r.gutterSegments,0), 'шт')}
+      ${dimCard('Соединителей желоба', fmt(r.connectors,0), 'шт')}
+      ${dimCard('Кронштейнов желоба', fmt(r.brackets,0), 'шт')}
+      ${dimCard('Углов', fmt(r.corners,0), 'шт')}
+      ${dimCard('Заглушек', fmt(r.endCaps,0), 'шт')}
+      ${dimCard('Воронок', fmt(r.funnels,0), 'шт')}
+      ${dimCard('Общая длина труб', fmt(r.totalPipeLength), 'м')}
+      ${dimCard('Сегментов трубы', fmt(r.pipeSegments,0), 'шт')}
+      ${dimCard('Хомутов трубы', fmt(r.clampsTotal,0), 'шт')}
+      ${dimCard('Колен/отводов', fmt(r.elbows,0), 'шт')}
+    </div>
+    <div class="cost-total"><span class="l">Стоимость материалов раздела</span><span class="v">${fmtRub(r.totalCost)}</span></div>`;
+  }
+}
+
+/* ---------- init ---------- */
+(async function init(){
+  await loadDraft();
+  await refreshProjectList();
+  await loadCatalog();
+  await loadPriceHistory();
+  render();
+  scrambleRevealTitle();
+})();
+</script>
+</body>
+</html>

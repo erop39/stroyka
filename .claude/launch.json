@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "stroycalc",
+      "runtimeExecutable": "C:/Users/eGoR/AppData/Local/Programs/Python/Python313/python.exe",
+      "runtimeArgs": ["-m", "http.server", "8934"],
+      "port": 8934
+    }
+  ]
+}
